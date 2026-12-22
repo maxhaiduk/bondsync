@@ -21,3 +21,18 @@ impl KeyStoreSource for BluezSource {
         crate::bluez::scan(&self.root)
     }
 }
+
+pub struct WindowsSource {
+    pub label: String,
+    pub root: PathBuf,
+}
+
+impl KeyStoreSource for WindowsSource {
+    fn label(&self) -> &str {
+        &self.label
+    }
+
+    fn load(&self) -> crate::Result<Vec<Adapter>> {
+        crate::windows::scan(&self.root)
+    }
+}

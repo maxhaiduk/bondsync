@@ -7,7 +7,7 @@ use btsync_core::divergence::{
     compare, ComparisonStatus, DeviceComparison, DeviceSnapshot, DivergenceReport, SourceView,
 };
 use btsync_core::model::{Adapter, KeyExtras, KeyKind, PairingKey};
-use btsync_core::source::{BluezSource, KeyStoreSource};
+use btsync_core::source::{BluezSource, KeyStoreSource, WindowsSource};
 use clap::{Parser, Subcommand, ValueEnum};
 use comfy_table::presets::UTF8_FULL;
 use comfy_table::Table;
@@ -50,7 +50,8 @@ fn main() -> ExitCode {
 }
 
 fn run_scan(mounts: Vec<String>, format: Format) -> ExitCode {
-    let sources: Vec<BluezSource> = match mounts.into_iter().map(parse_source).collect() {
+    let sources: Vec<Box<dyn KeyStoreSource>> = match mounts.into_iter().map(parse_source).collect()
+    {
         Ok(s) => s,
         Err(err) => {
             eprintln!("{err}");
@@ -84,25 +85,55 @@ fn run_scan(mounts: Vec<String>, format: Format) -> ExitCode {
     ExitCode::SUCCESS
 }
 
-fn parse_source(arg: String) -> Result<BluezSource, String> {
-    if let Some((label, path)) = arg.split_once('=') {
+fn parse_source(arg: String) -> Result<Box<dyn KeyStoreSource>, String> {
+    let (label_override, root) = if let Some((label, path)) = arg.split_once('=') {
         if label.is_empty() {
             return Err(format!("empty label in {arg:?}"));
         }
         if path.is_empty() {
             return Err(format!("empty path in {arg:?}"));
         }
-        return Ok(BluezSource {
-            label: label.to_string(),
-            root: PathBuf::from(path),
-        });
-    }
-    let root = PathBuf::from(&arg);
-    let label = root
-        .file_name()
-        .map(|s| s.to_string_lossy().into_owned())
-        .unwrap_or_else(|| root.to_string_lossy().into_owned());
-    Ok(BluezSource { label, root })
+        (Some(label.to_string()), PathBuf::from(path))
+    } else {
+        (None, PathBuf::from(&arg))
+    };
+
+    let has_bluez = root.join("var/lib/bluetooth").is_dir();
+    let has_windows = root.join("Windows/System32/config/SYSTEM").is_file();
+
+    let kind = match (has_bluez, has_windows) {
+        (true, true) => {
+            eprintln!(
+                "warning: {} looks like both a BlueZ and a Windows mount; using BlueZ",
+                root.display()
+            );
+            SourceKind::Bluez
+        }
+        (true, false) => SourceKind::Bluez,
+        (false, true) => SourceKind::Windows,
+        (false, false) => {
+            return Err(format!(
+                "{}: no recognised OS store found (looked for var/lib/bluetooth and Windows/System32/config/SYSTEM)",
+                root.display()
+            ));
+        }
+    };
+
+    let label = label_override.unwrap_or_else(|| {
+        root.file_name()
+            .map(|s| s.to_string_lossy().into_owned())
+            .unwrap_or_else(|| root.to_string_lossy().into_owned())
+    });
+
+    Ok(match kind {
+        SourceKind::Bluez => Box::new(BluezSource { label, root }),
+        SourceKind::Windows => Box::new(WindowsSource { label, root }),
+    })
+}
+
+enum SourceKind {
+    Bluez,
+    Windows,
 }
 
 fn print_table(report: &DivergenceReport) {

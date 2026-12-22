@@ -73,6 +73,7 @@ dependencies = [
 name = "btsync-core"
 version = "0.0.0"
 dependencies = [
+ "regf-rs",
  "rust-ini",
  "thiserror",
 ]
@@ -355,6 +356,12 @@ checksum = "ed2bf2547551a7053d6fdfafda3f938979645c44812fbfcda098faae3f1a362d"
 dependencies = [
  "bitflags",
 ]
+
+[[package]]
+name = "regf-rs"
+version = "0.1.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "349e79c5a22cd52d15fe4d364428b1c1040a6b2025a763c59f645a955ceae1ef"
 
 [[package]]
 name = "rust-ini"

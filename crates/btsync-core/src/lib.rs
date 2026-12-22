@@ -3,5 +3,6 @@ pub mod divergence;
 pub mod error;
 pub mod model;
 pub mod source;
+pub mod windows;
 
 pub use error::{Error, Result};
