@@ -75,16 +75,7 @@ fn run_scan(mounts: Vec<PathBuf>, format: Format) -> ExitCode {
         Format::Json => print_json(&report),
     }
 
-    let has_diverged = report
-        .devices
-        .iter()
-        .any(|dc| matches!(dc.status, ComparisonStatus::Diverged { .. }));
-
-    if has_diverged {
-        ExitCode::from(1)
-    } else {
-        ExitCode::SUCCESS
-    }
+    ExitCode::SUCCESS
 }
 
 fn make_source(mount: PathBuf) -> BluezSource {
