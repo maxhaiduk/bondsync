@@ -1,13 +1,16 @@
 use std::collections::BTreeSet;
 use std::path::PathBuf;
 use std::process::ExitCode;
+use std::str::FromStr;
 use std::time::{SystemTime, UNIX_EPOCH};
 
+use btsync_core::bluez;
 use btsync_core::divergence::{
     compare, ComparisonStatus, DeviceComparison, DeviceSnapshot, DivergenceReport, SourceView,
 };
-use btsync_core::model::{Adapter, KeyExtras, KeyKind, PairingKey};
+use btsync_core::model::{Adapter, KeyExtras, KeyKind, MacAddr, PairingKey};
 use btsync_core::source::{BluezSource, KeyStoreSource, WindowsSource};
+use btsync_core::sync::{build_plan, DevicePlan, PlanInputs, SyncPlan};
 use clap::{Parser, Subcommand, ValueEnum};
 use comfy_table::presets::UTF8_FULL;
 use comfy_table::Table;
@@ -34,6 +37,21 @@ enum Command {
         #[arg(long, value_enum, default_value_t = Format::Table)]
         format: Format,
     },
+    /// Sync pairing keys from a chosen source into other BlueZ mounts
+    Sync {
+        /// Mount points. Each arg is a path, or `label=path` to override the auto-derived label.
+        #[arg(required = true)]
+        mounts: Vec<String>,
+        /// Use the mount with this label as source of truth.
+        #[arg(long, required = true)]
+        from: String,
+        /// Only sync these device MACs (repeatable). Defaults to all diverged devices.
+        #[arg(long)]
+        only: Vec<String>,
+        /// Print the plan without writing anything.
+        #[arg(long)]
+        dry_run: bool,
+    },
 }
 
 #[derive(Copy, Clone, ValueEnum)]
@@ -46,18 +64,25 @@ fn main() -> ExitCode {
     let cli = Cli::parse();
     match cli.command {
         Command::Scan { mounts, format } => run_scan(mounts, format),
+        Command::Sync {
+            mounts,
+            from,
+            only,
+            dry_run,
+        } => run_sync(mounts, from, only, dry_run),
     }
 }
 
 fn run_scan(mounts: Vec<String>, format: Format) -> ExitCode {
-    let sources: Vec<Box<dyn KeyStoreSource>> = match mounts.into_iter().map(parse_source).collect()
-    {
+    let parsed: Vec<ParsedMount> = match mounts.into_iter().map(parse_mount).collect() {
         Ok(s) => s,
         Err(err) => {
             eprintln!("{err}");
             return ExitCode::from(2);
         }
     };
+
+    let sources: Vec<Box<dyn KeyStoreSource>> = parsed.iter().map(parsed_to_source).collect();
 
     let mut loaded: Vec<(String, Vec<Adapter>)> = Vec::with_capacity(sources.len());
     for source in &sources {
@@ -85,7 +110,13 @@ fn run_scan(mounts: Vec<String>, format: Format) -> ExitCode {
     ExitCode::SUCCESS
 }
 
-fn parse_source(arg: String) -> Result<Box<dyn KeyStoreSource>, String> {
+struct ParsedMount {
+    label: String,
+    root: PathBuf,
+    kind: SourceKind,
+}
+
+fn parse_mount(arg: String) -> Result<ParsedMount, String> {
     let (label_override, root) = if let Some((label, path)) = arg.split_once('=') {
         if label.is_empty() {
             return Err(format!("empty label in {arg:?}"));
@@ -125,12 +156,23 @@ fn parse_source(arg: String) -> Result<Box<dyn KeyStoreSource>, String> {
             .unwrap_or_else(|| root.to_string_lossy().into_owned())
     });
 
-    Ok(match kind {
-        SourceKind::Bluez => Box::new(BluezSource { label, root }),
-        SourceKind::Windows => Box::new(WindowsSource { label, root }),
-    })
+    Ok(ParsedMount { label, root, kind })
 }
 
+fn parsed_to_source(p: &ParsedMount) -> Box<dyn KeyStoreSource> {
+    match p.kind {
+        SourceKind::Bluez => Box::new(BluezSource {
+            label: p.label.clone(),
+            root: p.root.clone(),
+        }),
+        SourceKind::Windows => Box::new(WindowsSource {
+            label: p.label.clone(),
+            root: p.root.clone(),
+        }),
+    }
+}
+
+#[derive(Clone, Copy)]
 enum SourceKind {
     Bluez,
     Windows,
@@ -317,4 +359,196 @@ fn epoch_secs(t: SystemTime) -> u64 {
     t.duration_since(UNIX_EPOCH)
         .map(|d| d.as_secs())
         .unwrap_or(0)
+}
+
+fn run_sync(mounts: Vec<String>, from: String, only: Vec<String>, dry_run: bool) -> ExitCode {
+    let parsed: Vec<ParsedMount> = match mounts.into_iter().map(parse_mount).collect() {
+        Ok(s) => s,
+        Err(err) => {
+            eprintln!("{err}");
+            return ExitCode::from(2);
+        }
+    };
+
+    let only_macs: Vec<MacAddr> = match only
+        .iter()
+        .map(|s| MacAddr::from_str(s).map_err(|_| s.clone()))
+        .collect::<Result<Vec<_>, _>>()
+    {
+        Ok(v) => v,
+        Err(bad) => {
+            eprintln!("--only: {bad:?} is not a valid MAC address");
+            return ExitCode::from(2);
+        }
+    };
+
+    let sources: Vec<Box<dyn KeyStoreSource>> = parsed.iter().map(parsed_to_source).collect();
+
+    let mut loaded: Vec<(String, Vec<Adapter>)> = Vec::with_capacity(sources.len());
+    for source in &sources {
+        match source.load() {
+            Ok(adapters) => loaded.push((source.label().to_string(), adapters)),
+            Err(err) => {
+                eprintln!("{}: {}", source.label(), err);
+                return ExitCode::from(2);
+            }
+        }
+    }
+
+    let views: Vec<SourceView<'_>> = loaded
+        .iter()
+        .map(|(label, adapters)| SourceView { label, adapters })
+        .collect();
+    let report = compare(&views);
+
+    let labels: Vec<String> = parsed.iter().map(|p| p.label.clone()).collect();
+    let inputs = PlanInputs {
+        report: &report,
+        source: &from,
+        only: if only_macs.is_empty() {
+            None
+        } else {
+            Some(&only_macs)
+        },
+        all_labels: &labels,
+    };
+    let (plan, warnings) = match build_plan(inputs) {
+        Ok(p) => p,
+        Err(err) => {
+            eprintln!("{err}");
+            return ExitCode::from(2);
+        }
+    };
+    for w in &warnings {
+        eprintln!("warning: {}", w.message);
+    }
+
+    // Index mounts by label for target lookup.
+    let mount_by_label: std::collections::BTreeMap<&str, &ParsedMount> =
+        parsed.iter().map(|p| (p.label.as_str(), p)).collect();
+
+    if dry_run {
+        println!("DRY RUN - no changes written");
+        print_plan_table(&plan, &mount_by_label, None);
+        return ExitCode::SUCCESS;
+    }
+
+    // Live writes: refuse any target that is the live root, and only BlueZ targets are supported.
+    let mut target_labels: BTreeSet<&str> = BTreeSet::new();
+    for entry in &plan.entries {
+        target_labels.insert(entry.target.as_str());
+    }
+    for label in &target_labels {
+        let Some(mount) = mount_by_label.get(label) else {
+            eprintln!("internal: target {label} not found among mounts");
+            return ExitCode::from(2);
+        };
+        if !matches!(mount.kind, SourceKind::Bluez) {
+            eprintln!("target {label} is not a BlueZ mount; M7 only writes to BlueZ");
+            return ExitCode::from(2);
+        }
+        match bluez::is_live_root(&mount.root) {
+            Ok(true) => {
+                eprintln!(
+                    "refusing to write to the running system at {}; \
+mount the target partition read-write at another path, \
+or use the live-USB image (M13) once it ships",
+                    mount.root.display()
+                );
+                return ExitCode::from(2);
+            }
+            Ok(false) => {}
+            Err(err) => {
+                eprintln!("{label}: {err}");
+                return ExitCode::from(2);
+            }
+        }
+    }
+
+    let now = SystemTime::now();
+    let mut backups: Vec<(usize, PathBuf)> = Vec::new();
+    let mut failures: Vec<String> = Vec::new();
+    for (i, entry) in plan.entries.iter().enumerate() {
+        let mount = mount_by_label.get(entry.target.as_str()).unwrap();
+        let info_path = bluez::device_info_path(&mount.root, entry.adapter, entry.device);
+        match bluez::write_device_info(&info_path, &entry.keys, now) {
+            Ok(backup) => backups.push((i, backup)),
+            Err(err) => {
+                failures.push(format!("{} -> {}: {}", entry.device, entry.target, err));
+            }
+        }
+    }
+
+    println!("SYNCED");
+    let backup_lookup: std::collections::BTreeMap<usize, &PathBuf> =
+        backups.iter().map(|(i, p)| (*i, p)).collect();
+    print_plan_table(&plan, &mount_by_label, Some(&backup_lookup));
+
+    if !failures.is_empty() {
+        eprintln!("\n{} failure(s):", failures.len());
+        for f in &failures {
+            eprintln!("  {f}");
+        }
+        return ExitCode::from(1);
+    }
+
+    ExitCode::SUCCESS
+}
+
+fn print_plan_table(
+    plan: &SyncPlan,
+    mount_by_label: &std::collections::BTreeMap<&str, &ParsedMount>,
+    backups: Option<&std::collections::BTreeMap<usize, &PathBuf>>,
+) {
+    let mut table = Table::new();
+    table.load_preset(UTF8_FULL);
+    table.set_header(vec!["Device", "From", "-> Target", "Keys", "Backup path"]);
+    for (i, entry) in plan.entries.iter().enumerate() {
+        let device = if let Some(name) = &entry.name {
+            format!("{} ({})", entry.device, name)
+        } else {
+            entry.device.to_string()
+        };
+        let keys = render_plan_keys(entry);
+        let backup = match backups {
+            Some(b) => b
+                .get(&i)
+                .map(|p| p.display().to_string())
+                .unwrap_or_else(|| "FAILED".to_string()),
+            None => planned_backup_path(mount_by_label, entry),
+        };
+        table.add_row(vec![
+            device,
+            entry.source.clone(),
+            entry.target.clone(),
+            keys,
+            backup,
+        ]);
+    }
+    println!("{table}");
+}
+
+fn render_plan_keys(entry: &DevicePlan) -> String {
+    let mut seen: BTreeSet<u8> = BTreeSet::new();
+    let mut names: Vec<String> = Vec::new();
+    for k in &entry.keys {
+        if seen.insert(k.kind as u8) {
+            names.push(k.kind.to_string());
+        }
+    }
+    names.join(", ")
+}
+
+fn planned_backup_path(
+    mount_by_label: &std::collections::BTreeMap<&str, &ParsedMount>,
+    entry: &DevicePlan,
+) -> String {
+    let Some(mount) = mount_by_label.get(entry.target.as_str()) else {
+        return String::new();
+    };
+    let info = bluez::device_info_path(&mount.root, entry.adapter, entry.device);
+    // Use a stable placeholder so dry-run output is deterministic across runs.
+    info.with_file_name("info.bak.<timestamp>Z")
+        .display()
+        .to_string()
 }

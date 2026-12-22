@@ -9,3 +9,6 @@ rust-version.workspace = true
 regf-rs = "0.1"
 rust-ini = "0.21"
 thiserror = "2"
+
+[dev-dependencies]
+tempfile = "3"

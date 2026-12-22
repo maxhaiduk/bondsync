@@ -12,7 +12,7 @@ The first real sync path. Reuses the existing [[source]] abstraction. Requiremen
 
 - **Backup before write.** Every target device's `info` file is copied to a timestamped sibling before being replaced.
 - **Dry-run flag.** `btsync sync --dry-run` prints the diff that would be applied, writes nothing.
-- **Explicit source-of-truth.** `--from <label>` to pick a source, or `--newest` to use `mtime`.
+- **Explicit source-of-truth.** `--from <label>` is required. An mtime-based `--newest` was considered and rejected: writing the target updates its info-file mtime, so a post-sync `--newest` would misidentify the just-written target as newest. Revisit once sync preserves source mtime on the written file (or records authorship separately).
 - **Service ceremony.** BlueZ caches state in `bluetoothd`; writing while it runs is unsafe. On an offline mount this is moot, but if sync ever targets the live OS, stop/start `bluetooth.service` around the write.
 - **Permission handling.** `/var/lib/bluetooth/` is `0700 root:root`. Tool must either run as root or surface a clear error.
 - **Idempotent.** Re-running sync on in-sync devices does nothing.
