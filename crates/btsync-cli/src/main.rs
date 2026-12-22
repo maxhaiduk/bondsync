@@ -181,19 +181,15 @@ fn row_for(dc: &DeviceComparison) -> Vec<String> {
 }
 
 fn render_name(snapshots: &[DeviceSnapshot]) -> String {
-    let names: Vec<Option<&str>> = snapshots.iter().map(|s| s.name.as_deref()).collect();
-    if names.iter().all(|n| n.is_none()) {
-        return String::new();
+    let mut distinct: Vec<&str> = Vec::new();
+    for s in snapshots {
+        if let Some(n) = s.name.as_deref() {
+            if !n.is_empty() && !distinct.contains(&n) {
+                distinct.push(n);
+            }
+        }
     }
-    let first = names[0];
-    if names.iter().all(|n| *n == first) {
-        return first.unwrap_or("").to_string();
-    }
-    names
-        .iter()
-        .map(|n| n.unwrap_or(""))
-        .collect::<Vec<_>>()
-        .join(" / ")
+    distinct.join(" / ")
 }
 
 fn render_keys(snapshots: &[DeviceSnapshot]) -> String {
