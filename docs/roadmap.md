@@ -19,13 +19,13 @@ The first real sync path. Reuses the existing [[source]] abstraction. Requiremen
 
 Design question to resolve: UI for "I want to sync device X but not device Y". Candidates: `--only <device-mac>...`, interactive prompt, or sync-all-with-confirmation.
 
-### M8. Windows registry read
+### M8. Windows registry read — shipped (`0465bf0`)
 
 Expand coverage to the second OS. Divergence detection then works Linux ↔ Windows.
 
-- Offline NT hive parsing via `nt-hive` (or equivalent).
+- Offline NT hive parsing via `regf-rs` (chosen over `nt-hive`, which is GPL-only — incompatible with this workspace's MIT/Apache license).
 - Target path: `<mount>/Windows/System32/config/SYSTEM` → `ControlSet001\Services\BTHPORT\Parameters\Keys\<adapter>\<device>`.
-- Open question (restated from problem statement): hibernation / fast-startup leaves the hive locked. Decide: detect and refuse, patch the hibernate file, or document the "disable fast startup" requirement.
+- Hibernation / fast-startup resolved: detect dirty hive via base-block sequence-number mismatch and refuse with an actionable message. Patching the transaction log is explicitly out of scope.
 
 ### M9. Windows write
 
