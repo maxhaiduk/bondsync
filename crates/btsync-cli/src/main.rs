@@ -11,6 +11,7 @@ use btsync_core::divergence::{
 use btsync_core::model::{keys_compatible, Adapter, KeyExtras, KeyKind, MacAddr, PairingKey};
 use btsync_core::source::{BluezSource, KeyStoreSource, WindowsSource};
 use btsync_core::sync::{build_plan, DevicePlan, PlanInputs, SyncPlan};
+use btsync_core::windows;
 use clap::{Parser, Subcommand, ValueEnum};
 use comfy_table::presets::UTF8_FULL;
 use comfy_table::Table;
@@ -462,7 +463,8 @@ fn run_sync(mounts: Vec<String>, from: String, only: Vec<String>, dry_run: bool)
         return ExitCode::SUCCESS;
     }
 
-    // Live writes: refuse any target that is the live root, and only BlueZ targets are supported.
+    // Live-root refusal is BlueZ-only: the Windows partition is always offline
+    // from this process (dirty-hive check catches the equivalent case there).
     let mut target_labels: BTreeSet<&str> = BTreeSet::new();
     for entry in &plan.entries {
         target_labels.insert(entry.target.as_str());
@@ -472,38 +474,79 @@ fn run_sync(mounts: Vec<String>, from: String, only: Vec<String>, dry_run: bool)
             eprintln!("internal: target {label} not found among mounts");
             return ExitCode::from(2);
         };
-        if !matches!(mount.kind, SourceKind::Bluez) {
-            eprintln!("target {label} is not a BlueZ mount; M7 only writes to BlueZ");
-            return ExitCode::from(2);
-        }
-        match bluez::is_live_root(&mount.root) {
-            Ok(true) => {
-                eprintln!(
-                    "refusing to write to the running system at {}; \
+        if matches!(mount.kind, SourceKind::Bluez) {
+            match bluez::is_live_root(&mount.root) {
+                Ok(true) => {
+                    eprintln!(
+                        "refusing to write to the running system at {}; \
 mount the target partition read-write at another path, \
 or use the live-USB image (M13) once it ships",
-                    mount.root.display()
-                );
-                return ExitCode::from(2);
-            }
-            Ok(false) => {}
-            Err(err) => {
-                eprintln!("{label}: {err}");
-                return ExitCode::from(2);
+                        mount.root.display()
+                    );
+                    return ExitCode::from(2);
+                }
+                Ok(false) => {}
+                Err(err) => {
+                    eprintln!("{label}: {err}");
+                    return ExitCode::from(2);
+                }
             }
         }
     }
 
     let now = SystemTime::now();
+    // Per-entry backup path (BlueZ writes one file per device; Windows writes
+    // the whole hive once per target, so all entries for that target share
+    // the same backup path).
     let mut backups: Vec<(usize, PathBuf)> = Vec::new();
     let mut failures: Vec<String> = Vec::new();
+
+    // BlueZ targets: write per-entry.
     for (i, entry) in plan.entries.iter().enumerate() {
         let mount = mount_by_label.get(entry.target.as_str()).unwrap();
+        if !matches!(mount.kind, SourceKind::Bluez) {
+            continue;
+        }
         let info_path = bluez::device_info_path(&mount.root, entry.adapter, entry.device);
         match bluez::write_device_info(&info_path, &entry.keys, now) {
             Ok(backup) => backups.push((i, backup)),
             Err(err) => {
                 failures.push(format!("{} -> {}: {}", entry.device, entry.target, err));
+            }
+        }
+    }
+
+    // Windows targets: group entries by target label, one hive write per group.
+    let mut by_windows_target: std::collections::BTreeMap<&str, Vec<(usize, &DevicePlan)>> =
+        std::collections::BTreeMap::new();
+    for (i, entry) in plan.entries.iter().enumerate() {
+        let mount = mount_by_label.get(entry.target.as_str()).unwrap();
+        if matches!(mount.kind, SourceKind::Windows) {
+            by_windows_target
+                .entry(entry.target.as_str())
+                .or_default()
+                .push((i, entry));
+        }
+    }
+    for (label, group) in by_windows_target {
+        let mount = mount_by_label.get(label).unwrap();
+        let entries: Vec<&DevicePlan> = group.iter().map(|(_, e)| *e).collect();
+        match windows::write_devices(&mount.root, &entries, now) {
+            Ok(Some(backup)) => {
+                for (i, _) in &group {
+                    backups.push((*i, backup.clone()));
+                }
+            }
+            Ok(None) => {
+                // Idempotent: nothing to backup, rows show "unchanged".
+                for (i, _) in &group {
+                    backups.push((*i, PathBuf::from("<unchanged>")));
+                }
+            }
+            Err(err) => {
+                for (_, entry) in &group {
+                    failures.push(format!("{} -> {}: {}", entry.device, entry.target, err));
+                }
             }
         }
     }
@@ -575,9 +618,18 @@ fn planned_backup_path(
     let Some(mount) = mount_by_label.get(entry.target.as_str()) else {
         return String::new();
     };
-    let info = bluez::device_info_path(&mount.root, entry.adapter, entry.device);
-    // Use a stable placeholder so dry-run output is deterministic across runs.
-    info.with_file_name("info.bak.<timestamp>Z")
-        .display()
-        .to_string()
+    match mount.kind {
+        SourceKind::Bluez => {
+            let info = bluez::device_info_path(&mount.root, entry.adapter, entry.device);
+            info.with_file_name("info.bak.<timestamp>Z")
+                .display()
+                .to_string()
+        }
+        SourceKind::Windows => {
+            let hive = windows::system_hive_path(&mount.root);
+            hive.with_file_name("SYSTEM.btsync-bak.<timestamp>Z")
+                .display()
+                .to_string()
+        }
+    }
 }

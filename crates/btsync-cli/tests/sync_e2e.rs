@@ -220,6 +220,93 @@ fn sync_refuses_live_root_target() {
 }
 
 #[test]
+fn sync_writes_windows_target_and_closes_divergence() {
+    // Use the BlueZ sample fixture as the source of truth and copy the
+    // windows-diverged fixture into a tempdir as the writable target.
+    //
+    // Note: the parsed divergence report may keep showing differences on the
+    // BlueZ-only `Authenticated` / `PINLength` extras (Windows has no
+    // equivalent slot — spec'd as ignored on write). We therefore assert the
+    // on-disk key *material* is synced, not that the divergence report is
+    // empty.
+    let tmp = TempDir::new().unwrap();
+    let win = tmp.path().join("windows");
+    copy_tree(Path::new("../../fixtures/windows-diverged"), &win);
+
+    let hive_path = win.join("Windows/System32/config/SYSTEM");
+    let before = fs::read(&hive_path).unwrap();
+
+    let out = Command::new(btsync())
+        .args(["sync", "--from", "sample", "sample=../../fixtures/sample"])
+        .arg(format!("win={}", win.display()))
+        .output()
+        .expect("spawn btsync");
+    assert!(
+        out.status.success(),
+        "stderr: {}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+    let stdout = String::from_utf8_lossy(&out.stdout);
+    assert!(stdout.contains("SYNCED"), "expected SYNCED, got:\n{stdout}");
+
+    // Hive mutated and a sibling backup exists.
+    let after = fs::read(&hive_path).unwrap();
+    assert_ne!(before, after, "hive bytes unchanged after sync");
+    let config_dir = hive_path.parent().unwrap();
+    let mut backup_count = 0;
+    for entry in fs::read_dir(config_dir).unwrap() {
+        let name = entry.unwrap().file_name().to_string_lossy().into_owned();
+        if name.starts_with("SYSTEM.btsync-bak.") {
+            backup_count += 1;
+        }
+    }
+    assert_eq!(backup_count, 1);
+
+    // The classic LinkKey bytes on the target now match the BlueZ source.
+    use btsync_core::model::KeyKind;
+    use btsync_core::source::{KeyStoreSource, WindowsSource};
+    let win_src = WindowsSource {
+        label: "win".to_string(),
+        root: win.clone(),
+    };
+    let adapters = win_src.load().unwrap();
+    let classic = adapters[0]
+        .devices
+        .iter()
+        .find(|d| d.mac.0 == [0x11, 0x22, 0x33, 0x44, 0x55, 0x66])
+        .expect("classic device");
+    assert_eq!(classic.keys[0].kind, KeyKind::LinkKey);
+    let expected_link: [u8; 16] = [
+        0x01, 0x23, 0x45, 0x67, 0x89, 0xAB, 0xCD, 0xEF, 0x01, 0x23, 0x45, 0x67, 0x89, 0xAB, 0xCD,
+        0xEF,
+    ];
+    assert_eq!(classic.keys[0].value, expected_link);
+
+    // Second run: idempotent — no new backup.
+    let out = Command::new(btsync())
+        .args(["sync", "--from", "sample", "sample=../../fixtures/sample"])
+        .arg(format!("win={}", win.display()))
+        .output()
+        .expect("spawn btsync");
+    assert!(
+        out.status.success(),
+        "stderr: {}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+    let mut after_count = 0;
+    for entry in fs::read_dir(config_dir).unwrap() {
+        let name = entry.unwrap().file_name().to_string_lossy().into_owned();
+        if name.starts_with("SYSTEM.btsync-bak.") {
+            after_count += 1;
+        }
+    }
+    assert_eq!(
+        after_count, 1,
+        "second sync must not create an additional backup"
+    );
+}
+
+#[test]
 fn sync_requires_source_selection() {
     let out = Command::new(btsync())
         .args(["sync", "sample=../../fixtures/sample"])
