@@ -118,7 +118,14 @@ btsync scan <mount1> [<mount2> ...] [--format=table|json]
 3. `discovery.rs` + `bluez::scan` + integration test against one anonymized fixture tree.
 4. `divergence.rs` + tests with two fixture trees that diverge.
 5. `btsync-cli` with `scan` subcommand and table output.
-6. Capture real fixtures from NixOS + Ubuntu partitions, anonymize MACs and key material, commit under `fixtures/`.
+6. Workflow for validating the parser against real data — see below. (Original plan — committing anonymized real captures — was dropped: the committed value over synthetic fixtures is small, and anonymization mistakes are permanent on a public repo.)
+
+## Validating against real data
+
+- Dump real BlueZ trees into `fixtures/local/`, which is gitignored. This is the only place real MACs or key material belongs.
+- Example: `sudo cp -a /var/lib/bluetooth fixtures/local/nixos/var/lib/`.
+- Run `make run ARGS="scan ./fixtures/local/nixos ./fixtures/local/ubuntu"` to exercise the full pipeline on real data.
+- If a real file exposes a parse bug or unfamiliar structure, distill the *shape* (not the real values) into a new synthetic unit test under `info_parser.rs` and commit that test. The real file stays local.
 
 ## Open questions (deferred past v0)
 
