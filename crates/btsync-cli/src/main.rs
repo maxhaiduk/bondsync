@@ -213,13 +213,30 @@ fn row_for(dc: &DeviceComparison) -> Vec<String> {
 
     let name = render_name(snapshots);
     let keys = render_keys(snapshots);
-    let sources = snapshots
-        .iter()
-        .map(|s| s.source.clone())
-        .collect::<Vec<_>>()
-        .join(", ");
+    let sources = render_sources(snapshots);
 
     vec![adapter, device, name, status, keys, sources]
+}
+
+// Group snapshots by their keys so agreeing sources are visibly tied:
+// "nixos=ubuntu, windows" reads as "nixos and ubuntu hold the same key,
+// windows differs." Within a group, labels are kept in snapshot order.
+fn render_sources(snapshots: &[DeviceSnapshot]) -> String {
+    let mut groups: Vec<(&[PairingKey], Vec<&str>)> = Vec::new();
+    for snap in snapshots {
+        match groups
+            .iter_mut()
+            .find(|(keys, _)| *keys == snap.keys.as_slice())
+        {
+            Some((_, labels)) => labels.push(&snap.source),
+            None => groups.push((snap.keys.as_slice(), vec![&snap.source])),
+        }
+    }
+    groups
+        .into_iter()
+        .map(|(_, labels)| labels.join("="))
+        .collect::<Vec<_>>()
+        .join(", ")
 }
 
 fn render_name(snapshots: &[DeviceSnapshot]) -> String {
