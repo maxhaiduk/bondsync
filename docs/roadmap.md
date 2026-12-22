@@ -6,7 +6,7 @@ v0 (milestones 1-6) covered Linux-only read + divergence detection with a CLI. T
 
 The goal of v1 is to deliver on the problem statement's primary promise: close divergence automatically, across all three OSes, without opening a terminal.
 
-### M7. Linux write (BlueZ → BlueZ)
+### M7. Linux write (BlueZ → BlueZ) — shipped (`7927f5b`)
 
 The first real sync path. Reuses the existing [[source]] abstraction. Requirements lifted from the problem statement's "Goal" and "Success criteria":
 
