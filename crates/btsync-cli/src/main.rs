@@ -202,9 +202,10 @@ fn row_for(dc: &DeviceComparison) -> Vec<String> {
     let device = dc.device.to_string();
     let (snapshots, status): (&[DeviceSnapshot], String) = match &dc.status {
         ComparisonStatus::InSync { snapshots } => (snapshots.as_slice(), "in-sync".to_string()),
-        ComparisonStatus::Diverged { snapshots, newest } => {
-            (snapshots.as_slice(), format!("DIVERGED (newest: {newest})"))
-        }
+        ComparisonStatus::Diverged { snapshots, .. } => (
+            snapshots.as_slice(),
+            format!("DIVERGED ({})", render_key_groups(snapshots)),
+        ),
         ComparisonStatus::Orphan { snapshot } => (
             std::slice::from_ref(snapshot),
             format!("orphan ({})", snapshot.source),
@@ -213,15 +214,20 @@ fn row_for(dc: &DeviceComparison) -> Vec<String> {
 
     let name = render_name(snapshots);
     let keys = render_keys(snapshots);
-    let sources = render_sources(snapshots);
+    let sources = snapshots
+        .iter()
+        .map(|s| s.source.as_str())
+        .collect::<Vec<_>>()
+        .join(", ");
 
     vec![adapter, device, name, status, keys, sources]
 }
 
-// Group snapshots by their keys so agreeing sources are visibly tied:
-// "nixos=ubuntu, windows" reads as "nixos and ubuntu hold the same key,
-// windows differs." Within a group, labels are kept in snapshot order.
-fn render_sources(snapshots: &[DeviceSnapshot]) -> String {
+// For a diverged device, group source labels by key equality and join groups
+// with " | ": "nixos=ubuntu | windows" reads as "nixos and ubuntu hold the
+// same key; windows differs." Within a group, labels are kept in snapshot
+// order.
+fn render_key_groups(snapshots: &[DeviceSnapshot]) -> String {
     let mut groups: Vec<(&[PairingKey], Vec<&str>)> = Vec::new();
     for snap in snapshots {
         match groups
@@ -236,7 +242,7 @@ fn render_sources(snapshots: &[DeviceSnapshot]) -> String {
         .into_iter()
         .map(|(_, labels)| labels.join("="))
         .collect::<Vec<_>>()
-        .join(", ")
+        .join(" | ")
 }
 
 fn render_name(snapshots: &[DeviceSnapshot]) -> String {
