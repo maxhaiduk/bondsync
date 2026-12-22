@@ -1,6 +1,6 @@
 [workspace]
 resolver = "2"
-members = ["crates/btsync-core"]
+members = ["crates/btsync-core", "crates/btsync-cli"]
 
 [workspace.package]
 edition = "2021"

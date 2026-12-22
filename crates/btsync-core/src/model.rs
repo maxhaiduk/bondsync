@@ -1,8 +1,20 @@
+use std::fmt;
 use std::str::FromStr;
 use std::time::SystemTime;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub struct MacAddr(pub [u8; 6]);
+
+impl fmt::Display for MacAddr {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        let b = &self.0;
+        write!(
+            f,
+            "{:02X}:{:02X}:{:02X}:{:02X}:{:02X}:{:02X}",
+            b[0], b[1], b[2], b[3], b[4], b[5]
+        )
+    }
+}
 
 impl FromStr for MacAddr {
     type Err = ();
@@ -60,4 +72,15 @@ pub struct Device {
 pub struct Adapter {
     pub mac: MacAddr,
     pub devices: Vec<Device>,
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn mac_display_is_uppercase_colon_separated() {
+        let mac = MacAddr([0xaa, 0xbb, 0xcc, 0x01, 0x23, 0xef]);
+        assert_eq!(mac.to_string(), "AA:BB:CC:01:23:EF");
+    }
 }
