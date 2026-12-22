@@ -1,0 +1,8 @@
+[General]
+Name=Test Keyboard
+Class=0x002540
+
+[LinkKey]
+Key=11223344556677889900AABBCCDDEEFF
+Type=4
+PINLength=0

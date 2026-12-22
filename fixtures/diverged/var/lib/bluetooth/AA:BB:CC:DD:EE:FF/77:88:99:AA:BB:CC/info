@@ -1,0 +1,9 @@
+[General]
+Name=Test Mouse
+
+[LongTermKey]
+Key=FEDCBA9876543210FEDCBA9876543210
+Authenticated=0
+EncSize=16
+EDiv=12345
+Rand=1234567890123456
