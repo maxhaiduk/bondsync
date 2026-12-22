@@ -37,6 +37,9 @@ enum Command {
         mounts: Vec<String>,
         #[arg(long, value_enum, default_value_t = Format::Table)]
         format: Format,
+        /// Add a Key column with the 32-char hex key material, one per equivalence group.
+        #[arg(long)]
+        show_keys: bool,
     },
     /// Sync pairing keys from a chosen source into other BlueZ mounts
     Sync {
@@ -64,7 +67,11 @@ enum Format {
 fn main() -> ExitCode {
     let cli = Cli::parse();
     match cli.command {
-        Command::Scan { mounts, format } => run_scan(mounts, format),
+        Command::Scan {
+            mounts,
+            format,
+            show_keys,
+        } => run_scan(mounts, format, show_keys),
         Command::Sync {
             mounts,
             from,
@@ -74,7 +81,7 @@ fn main() -> ExitCode {
     }
 }
 
-fn run_scan(mounts: Vec<String>, format: Format) -> ExitCode {
+fn run_scan(mounts: Vec<String>, format: Format, show_keys: bool) -> ExitCode {
     let parsed: Vec<ParsedMount> = match mounts.into_iter().map(parse_mount).collect() {
         Ok(s) => s,
         Err(err) => {
@@ -104,7 +111,7 @@ fn run_scan(mounts: Vec<String>, format: Format) -> ExitCode {
     let report = compare(&views);
 
     match format {
-        Format::Table => print_table(&report),
+        Format::Table => print_table(&report, show_keys),
         Format::Json => print_json(&report),
     }
 
@@ -179,14 +186,16 @@ enum SourceKind {
     Windows,
 }
 
-fn print_table(report: &DivergenceReport) {
+fn print_table(report: &DivergenceReport, show_keys: bool) {
     let mut table = Table::new();
     table.load_preset(UTF8_FULL);
-    table.set_header(vec![
-        "Adapter", "Device", "Name", "Status", "Keys", "Sources",
-    ]);
+    let mut header = vec!["Adapter", "Device", "Name", "Status", "Keys", "Sources"];
+    if show_keys {
+        header.push("Key");
+    }
+    table.set_header(header);
     for dc in &report.devices {
-        table.add_row(row_for(dc));
+        table.add_row(row_for(dc, show_keys));
     }
     println!("{table}");
 }
@@ -198,7 +207,7 @@ fn print_json(report: &DivergenceReport) {
     println!("{}", serde_json::to_string_pretty(&json).unwrap());
 }
 
-fn row_for(dc: &DeviceComparison) -> Vec<String> {
+fn row_for(dc: &DeviceComparison, show_keys: bool) -> Vec<String> {
     let adapter = dc.adapter.to_string();
     let device = dc.device.to_string();
     let (snapshots, status): (&[DeviceSnapshot], String) = match &dc.status {
@@ -221,15 +230,17 @@ fn row_for(dc: &DeviceComparison) -> Vec<String> {
         .collect::<Vec<_>>()
         .join(", ");
 
-    vec![adapter, device, name, status, keys, sources]
+    let mut row = vec![adapter, device, name, status, keys, sources];
+    if show_keys {
+        row.push(render_key_hex(snapshots));
+    }
+    row
 }
 
-// For a diverged device, group source labels by key equality and join groups
-// with " | ": "nixos=ubuntu | windows" reads as "nixos and ubuntu hold the
-// same key; windows differs." Within a group, labels are kept in snapshot
-// order. A snapshot joins a group only if it's compatible with every member,
-// since `keys_compatible` is not transitive across None extras.
-fn render_key_groups(snapshots: &[DeviceSnapshot]) -> String {
+// Group snapshots by key-compatibility. A snapshot joins a group only if it's
+// compatible with every member, since `keys_compatible` is not transitive
+// across None extras.
+fn group_by_compat(snapshots: &[DeviceSnapshot]) -> Vec<Vec<&DeviceSnapshot>> {
     let mut groups: Vec<Vec<&DeviceSnapshot>> = Vec::new();
     for snap in snapshots {
         let slot = groups
@@ -241,6 +252,43 @@ fn render_key_groups(snapshots: &[DeviceSnapshot]) -> String {
         }
     }
     groups
+}
+
+// For each key kind present in any snapshot, show one 32-char hex per
+// equivalence group, groups separated by " | ". Lines ordered by kind.
+fn render_key_hex(snapshots: &[DeviceSnapshot]) -> String {
+    let groups = group_by_compat(snapshots);
+    const ORDER: [KeyKind; 4] = [
+        KeyKind::LinkKey,
+        KeyKind::LongTermKey,
+        KeyKind::PeripheralLongTermKey,
+        KeyKind::IdentityResolvingKey,
+    ];
+    let mut present: BTreeSet<u8> = BTreeSet::new();
+    for s in snapshots {
+        for k in &s.keys {
+            present.insert(k.kind as u8);
+        }
+    }
+    let mut lines = Vec::new();
+    for kind in ORDER.iter().filter(|k| present.contains(&(**k as u8))) {
+        let values: Vec<String> = groups
+            .iter()
+            .filter_map(|g| g[0].keys.iter().find(|k| k.kind == *kind))
+            .map(|k| hex_upper(&k.value))
+            .collect();
+        if !values.is_empty() {
+            lines.push(format!("{kind}: {}", values.join(" | ")));
+        }
+    }
+    lines.join("\n")
+}
+
+// For a diverged device, group source labels by key equality and join groups
+// with " | ": "nixos=ubuntu | windows" reads as "nixos and ubuntu hold the
+// same key; windows differs." Within a group, labels are kept in snapshot order.
+fn render_key_groups(snapshots: &[DeviceSnapshot]) -> String {
+    group_by_compat(snapshots)
         .into_iter()
         .map(|g| {
             g.iter()
