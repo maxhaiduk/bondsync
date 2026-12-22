@@ -27,7 +27,7 @@ Expand coverage to the second OS. Divergence detection then works Linux ↔ Wind
 - Target path: `<mount>/Windows/System32/config/SYSTEM` → `ControlSet001\Services\BTHPORT\Parameters\Keys\<adapter>\<device>`.
 - Hibernation / fast-startup resolved: detect dirty hive via base-block sequence-number mismatch and refuse with an actionable message. Patching the transaction log is explicitly out of scope.
 
-### M9. Windows write
+### M9. Windows write — shipped (`d1a5eb1`)
 
 Close the Linux ↔ Windows loop. Mirror of M7 but writing into the registry hive. Backup-before-write becomes "copy the SYSTEM hive to a timestamped backup" — expensive but safe.
 
