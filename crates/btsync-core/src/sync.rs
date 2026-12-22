@@ -1,7 +1,7 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use crate::divergence::{ComparisonStatus, DivergenceReport};
-use crate::model::{MacAddr, PairingKey};
+use crate::model::{keys_compatible, MacAddr, PairingKey};
 
 #[derive(Debug)]
 pub struct DevicePlan {
@@ -121,7 +121,7 @@ pub fn build_plan(inputs: PlanInputs<'_>) -> Result<(SyncPlan, Vec<Warning>), Pl
                     if target.source == inputs.source {
                         continue;
                     }
-                    if target.keys == source_snap.keys {
+                    if keys_compatible(&target.keys, &source_snap.keys) {
                         // That target already matches source (divergence was
                         // against a third party).
                         continue;

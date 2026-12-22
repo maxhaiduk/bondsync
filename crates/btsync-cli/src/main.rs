@@ -8,7 +8,7 @@ use btsync_core::bluez;
 use btsync_core::divergence::{
     compare, ComparisonStatus, DeviceComparison, DeviceSnapshot, DivergenceReport, SourceView,
 };
-use btsync_core::model::{Adapter, KeyExtras, KeyKind, MacAddr, PairingKey};
+use btsync_core::model::{keys_compatible, Adapter, KeyExtras, KeyKind, MacAddr, PairingKey};
 use btsync_core::source::{BluezSource, KeyStoreSource, WindowsSource};
 use btsync_core::sync::{build_plan, DevicePlan, PlanInputs, SyncPlan};
 use clap::{Parser, Subcommand, ValueEnum};
@@ -226,21 +226,27 @@ fn row_for(dc: &DeviceComparison) -> Vec<String> {
 // For a diverged device, group source labels by key equality and join groups
 // with " | ": "nixos=ubuntu | windows" reads as "nixos and ubuntu hold the
 // same key; windows differs." Within a group, labels are kept in snapshot
-// order.
+// order. A snapshot joins a group only if it's compatible with every member,
+// since `keys_compatible` is not transitive across None extras.
 fn render_key_groups(snapshots: &[DeviceSnapshot]) -> String {
-    let mut groups: Vec<(&[PairingKey], Vec<&str>)> = Vec::new();
+    let mut groups: Vec<Vec<&DeviceSnapshot>> = Vec::new();
     for snap in snapshots {
-        match groups
+        let slot = groups
             .iter_mut()
-            .find(|(keys, _)| *keys == snap.keys.as_slice())
-        {
-            Some((_, labels)) => labels.push(&snap.source),
-            None => groups.push((snap.keys.as_slice(), vec![&snap.source])),
+            .find(|g| g.iter().all(|m| keys_compatible(&m.keys, &snap.keys)));
+        match slot {
+            Some(g) => g.push(snap),
+            None => groups.push(vec![snap]),
         }
     }
     groups
         .into_iter()
-        .map(|(_, labels)| labels.join("="))
+        .map(|g| {
+            g.iter()
+                .map(|s| s.source.as_str())
+                .collect::<Vec<_>>()
+                .join("=")
+        })
         .collect::<Vec<_>>()
         .join(" | ")
 }

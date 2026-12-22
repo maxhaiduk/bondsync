@@ -72,6 +72,43 @@ pub struct PairingKey {
     pub extras: KeyExtras,
 }
 
+impl PairingKey {
+    // Two keys are "compatible" when they describe the same pairing state
+    // across possibly-asymmetric sources. `None` in `KeyExtras` means "this
+    // source didn't record this field" (e.g. BlueZ has `Authenticated` /
+    // `PINLength`; the Windows registry has no analogue), not "the field is
+    // absent." So Some vs None is compatible; only Some vs Some with distinct
+    // values is a real disagreement.
+    //
+    // Compatibility is NOT transitive (Some(0) ~ None, None ~ Some(1),
+    // Some(0) !~ Some(1)). Callers that aggregate multiple sources must
+    // check all pairs, not just adjacent ones.
+    pub fn compatible(&self, other: &Self) -> bool {
+        self.kind == other.kind
+            && self.value == other.value
+            && option_compat(self.extras.authenticated, other.extras.authenticated)
+            && option_compat(self.extras.enc_size, other.extras.enc_size)
+            && option_compat(self.extras.ediv, other.extras.ediv)
+            && option_compat(self.extras.rand, other.extras.rand)
+            && option_compat(self.extras.pin_length, other.extras.pin_length)
+    }
+}
+
+fn option_compat<T: PartialEq>(a: Option<T>, b: Option<T>) -> bool {
+    match (a, b) {
+        (Some(x), Some(y)) => x == y,
+        _ => true,
+    }
+}
+
+/// Element-wise `PairingKey::compatible` on two key lists.
+///
+/// Expects both slices to be sorted the same way (the divergence comparator
+/// sorts by (kind, value) before comparing).
+pub fn keys_compatible(a: &[PairingKey], b: &[PairingKey]) -> bool {
+    a.len() == b.len() && a.iter().zip(b).all(|(x, y)| x.compatible(y))
+}
+
 #[derive(Debug, Clone)]
 pub struct Device {
     pub mac: MacAddr,

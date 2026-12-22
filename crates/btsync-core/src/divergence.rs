@@ -1,7 +1,7 @@
 use std::collections::BTreeMap;
 use std::time::SystemTime;
 
-use crate::model::{Adapter, MacAddr, PairingKey};
+use crate::model::{keys_compatible, Adapter, MacAddr, PairingKey};
 
 pub struct SourceView<'a> {
     pub label: &'a str,
@@ -72,7 +72,13 @@ pub fn compare(views: &[SourceView<'_>]) -> DivergenceReport {
                 snapshot: iter.next().expect("len == 1"),
             }
         } else {
-            let all_agree = snapshots.windows(2).all(|w| w[0].keys == w[1].keys);
+            // All-pairs (not adjacent-pair) because `keys_compatible` is
+            // not transitive: A ~ B and B ~ C do not imply A ~ C.
+            let all_agree = snapshots.iter().enumerate().all(|(i, a)| {
+                snapshots[i + 1..]
+                    .iter()
+                    .all(|b| keys_compatible(&a.keys, &b.keys))
+            });
             if all_agree {
                 ComparisonStatus::InSync { snapshots }
             } else {
@@ -293,6 +299,104 @@ mod tests {
         ]);
         match &report.devices[0].status {
             ComparisonStatus::Diverged { newest, .. } => assert_eq!(newest, "b"),
+            other => panic!("expected Diverged, got {other:?}"),
+        }
+    }
+
+    #[test]
+    fn missing_extras_on_one_side_is_in_sync() {
+        // BlueZ carries Authenticated / PINLength extras; Windows has no
+        // analogue and reads back None. Same key material + None-vs-Some on
+        // extras must be in-sync, not diverged.
+        let bluez_key = PairingKey {
+            kind: KeyKind::LinkKey,
+            value: [0x42; 16],
+            extras: KeyExtras {
+                authenticated: Some(0),
+                enc_size: None,
+                ediv: None,
+                rand: None,
+                pin_length: Some(0),
+            },
+        };
+        let windows_key = PairingKey {
+            kind: KeyKind::LinkKey,
+            value: [0x42; 16],
+            extras: KeyExtras::default(),
+        };
+        let a = vec![adapter(
+            ADAPTER_A,
+            vec![device(DEV_1, "thing", vec![bluez_key], 10)],
+        )];
+        let b = vec![adapter(
+            ADAPTER_A,
+            vec![device(DEV_1, "thing", vec![windows_key], 20)],
+        )];
+        let report = compare(&[
+            SourceView {
+                label: "bluez",
+                adapters: &a,
+            },
+            SourceView {
+                label: "windows",
+                adapters: &b,
+            },
+        ]);
+        match &report.devices[0].status {
+            ComparisonStatus::InSync { .. } => {}
+            other => panic!("expected InSync, got {other:?}"),
+        }
+    }
+
+    #[test]
+    fn three_way_with_none_wildcard_in_middle_still_diverged() {
+        // Guards against non-transitive compatibility: bluez_a has Some(0),
+        // windows has None, bluez_b has Some(1). Pairwise: a~win, win~b; but
+        // a and b genuinely disagree. All-pairs check must catch it.
+        let mk_bluez = |auth: u32| PairingKey {
+            kind: KeyKind::LinkKey,
+            value: [0x42; 16],
+            extras: KeyExtras {
+                authenticated: Some(auth),
+                enc_size: None,
+                ediv: None,
+                rand: None,
+                pin_length: None,
+            },
+        };
+        let windows_key = PairingKey {
+            kind: KeyKind::LinkKey,
+            value: [0x42; 16],
+            extras: KeyExtras::default(),
+        };
+        let a = vec![adapter(
+            ADAPTER_A,
+            vec![device(DEV_1, "thing", vec![mk_bluez(0)], 10)],
+        )];
+        let w = vec![adapter(
+            ADAPTER_A,
+            vec![device(DEV_1, "thing", vec![windows_key], 20)],
+        )];
+        let b = vec![adapter(
+            ADAPTER_A,
+            vec![device(DEV_1, "thing", vec![mk_bluez(1)], 30)],
+        )];
+        let report = compare(&[
+            SourceView {
+                label: "a",
+                adapters: &a,
+            },
+            SourceView {
+                label: "w",
+                adapters: &w,
+            },
+            SourceView {
+                label: "b",
+                adapters: &b,
+            },
+        ]);
+        match &report.devices[0].status {
+            ComparisonStatus::Diverged { .. } => {}
             other => panic!("expected Diverged, got {other:?}"),
         }
     }
