@@ -41,9 +41,27 @@ Third OS. `com.apple.Bluetooth.plist` via the `plist` crate. Technically simpler
 
 Open question: APFS access on a cold mount from Linux. May require `apfs-fuse` — flagging as a non-code prerequisite.
 
+### M11. OS autodetection
+
+`btsync scan` with no arguments should Just Work: find every mounted OS install on the machine and scan them all. Plugs into the [[source]] trait — each adapter gains a `probe(mount) -> Option<Self>` method, and discovery iterates mounts × probes.
+
+Three layers, in order of risk and value:
+
+- **Layer 1 — auto-label a given mount.** When the user supplies a mount path, the tool inspects it to produce a friendly label instead of the current `file_name()` fallback. Replaces the ugly `"/"` and UUID labels. Probe signals:
+  - Linux: `<mount>/etc/os-release` → `PRETTY_NAME`.
+  - Windows: `<mount>/Windows/System32/config/SYSTEM` present.
+  - macOS: `<mount>/System/Library/CoreServices/SystemVersion.plist` present.
+  - Fallback: current `file_name()` logic.
+- **Layer 2 — discover mounted candidates.** With no args, read `/proc/mounts` (Linux) or equivalent, filter to filesystem types that could host an OS (ext4, btrfs, xfs, ntfs, hfsplus, apfs), probe each. Scan the ones that identify. Edge cases to handle: bind mounts, btrfs subvolumes, live USB as `/`, LUKS-locked partitions, nested mounts.
+- **Layer 2.5 — mount on demand via udisks2 (optional extension).** `btsync scan --mount-all` calls udisks2 over D-Bus to mount any unmounted, OS-looking partition (polkit prompts the user for auth). Scans, then optionally unmounts on exit. Deps: `zbus` or `dbus`. Safer than Layer 3 because udisks2 handles drivers, LUKS, and permissions.
+
+**Layer 3 (direct mounting by the tool) is explicitly rejected.** Running `lsblk` + `mount` ourselves requires root, risks corrupting partitions with buggy filesystem drivers, and offers no real benefit over Layer 2.5. Users who actually need unmounted access boot the live-USB image (M13) instead.
+
+Open question: should Layer 2 skip the current OS's `/`, or include it? Including it means the user's live system is a source alongside offline partitions — convenient but asymmetric (every other source is cold-store, this one isn't). Likely include-with-warning.
+
 ## v2 — surface + delivery
 
-### M11. GUI
+### M12. GUI
 
 Satisfies the problem statement's "without opening a terminal" criterion. Reuses `btsync-core` unchanged.
 
@@ -51,7 +69,7 @@ Satisfies the problem statement's "without opening a terminal" criterion. Reuses
 - Minimum surface: scan button, divergence table, per-device "sync" action with source picker, dry-run preview.
 - Should ship as a single binary per OS.
 
-### M12. Live-USB image
+### M13. Live-USB image
 
 Resolves one of the problem statement's open questions: the "source" OS may be the one currently booted, locking its own filesystem. A live-USB image bundling `btsync-cli` (or `btsync-gui`) sidesteps this entirely.
 
@@ -63,7 +81,6 @@ Resolves one of the problem statement's open questions: the "source" OS may be t
 
 Small items worth picking up between major milestones. None block progress.
 
-- **Friendly source labels.** Current fallback for `/` and UUID automount paths is ugly. Detect `/etc/os-release` `PRETTY_NAME`, or accept `--label name=/path` syntax.
 - **Per-key diff on divergence.** Current output says "diverged" but not *which* key / which bytes differ. A verbose-mode addition.
 - **Flat JSON option.** Current `--format=json` is tree-shaped. A `jq`-friendlier flat variant (`one row per (device, source)`) would ease scripting.
 - **Adapter MAC migration.** Open question from problem statement — hardware replacement. Low priority until someone hits it.
