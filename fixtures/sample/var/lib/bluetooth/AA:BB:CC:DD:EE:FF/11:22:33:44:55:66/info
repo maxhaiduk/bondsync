@@ -1,0 +1,8 @@
+[General]
+Name=Test Headphones
+Class=0x240404
+
+[LinkKey]
+Key=0123456789ABCDEF0123456789ABCDEF
+Type=4
+PINLength=0
