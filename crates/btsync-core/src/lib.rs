@@ -1,3 +1,4 @@
+pub mod bluez;
 pub mod error;
 pub mod model;
 

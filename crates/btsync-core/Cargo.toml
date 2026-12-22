@@ -6,4 +6,5 @@ license.workspace = true
 rust-version.workspace = true
 
 [dependencies]
+rust-ini = "0.21"
 thiserror = "2"
