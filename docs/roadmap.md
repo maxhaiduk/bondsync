@@ -81,7 +81,6 @@ Resolves one of the problem statement's open questions: the "source" OS may be t
 
 Small items worth picking up between major milestones. None block progress.
 
-- **Explicit `label=path` syntax.** Let users override the auto-derived label without waiting for M11: `btsync scan nixos=/ ubuntu=/run/media/maks/<uuid>`. Positional args containing `=` split into (label, path); bare paths keep the current auto-derivation. ~15 lines, no new deps. Lands before M11 and remains useful afterwards for when auto-detection picks a label the user doesn't like.
 - **Per-key diff on divergence.** Current output says "diverged" but not *which* key / which bytes differ. A verbose-mode addition.
 - **Flat JSON option.** Current `--format=json` is tree-shaped. A `jq`-friendlier flat variant (`one row per (device, source)`) would ease scripting.
 - **Adapter MAC migration.** Open question from problem statement — hardware replacement. Low priority until someone hits it.

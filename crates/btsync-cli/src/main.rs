@@ -28,9 +28,9 @@ struct Cli {
 enum Command {
     /// Scan one or more mounted partitions and show key divergence
     Scan {
-        /// Mount points to scan (partition roots)
+        /// Mount points to scan. Each arg is a path, or `label=path` to override the auto-derived label.
         #[arg(required = true)]
-        mounts: Vec<PathBuf>,
+        mounts: Vec<String>,
         #[arg(long, value_enum, default_value_t = Format::Table)]
         format: Format,
     },
@@ -49,8 +49,14 @@ fn main() -> ExitCode {
     }
 }
 
-fn run_scan(mounts: Vec<PathBuf>, format: Format) -> ExitCode {
-    let sources: Vec<BluezSource> = mounts.into_iter().map(make_source).collect();
+fn run_scan(mounts: Vec<String>, format: Format) -> ExitCode {
+    let sources: Vec<BluezSource> = match mounts.into_iter().map(parse_source).collect() {
+        Ok(s) => s,
+        Err(err) => {
+            eprintln!("{err}");
+            return ExitCode::from(2);
+        }
+    };
 
     let mut loaded: Vec<(String, Vec<Adapter>)> = Vec::with_capacity(sources.len());
     for source in &sources {
@@ -78,12 +84,25 @@ fn run_scan(mounts: Vec<PathBuf>, format: Format) -> ExitCode {
     ExitCode::SUCCESS
 }
 
-fn make_source(mount: PathBuf) -> BluezSource {
-    let label = mount
+fn parse_source(arg: String) -> Result<BluezSource, String> {
+    if let Some((label, path)) = arg.split_once('=') {
+        if label.is_empty() {
+            return Err(format!("empty label in {arg:?}"));
+        }
+        if path.is_empty() {
+            return Err(format!("empty path in {arg:?}"));
+        }
+        return Ok(BluezSource {
+            label: label.to_string(),
+            root: PathBuf::from(path),
+        });
+    }
+    let root = PathBuf::from(&arg);
+    let label = root
         .file_name()
         .map(|s| s.to_string_lossy().into_owned())
-        .unwrap_or_else(|| mount.to_string_lossy().into_owned());
-    BluezSource { label, root: mount }
+        .unwrap_or_else(|| root.to_string_lossy().into_owned());
+    Ok(BluezSource { label, root })
 }
 
 fn print_table(report: &DivergenceReport) {
