@@ -1,9 +1,12 @@
-.PHONY: all build check test fmt fmt-check clippy clean
+.PHONY: all build run check test fmt fmt-check clippy clean
 
 all: check test
 
 build:
 	cargo build
+
+run:
+	cargo run -p btsync-cli -- $(ARGS)
 
 check:
 	cargo check --all-targets
