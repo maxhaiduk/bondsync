@@ -44,6 +44,18 @@ pub enum KeyKind {
     IdentityResolvingKey,
 }
 
+impl fmt::Display for KeyKind {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        let name = match self {
+            KeyKind::LinkKey => "LinkKey",
+            KeyKind::LongTermKey => "LongTermKey",
+            KeyKind::PeripheralLongTermKey => "PeripheralLongTermKey",
+            KeyKind::IdentityResolvingKey => "IdentityResolvingKey",
+        };
+        f.write_str(name)
+    }
+}
+
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct KeyExtras {
     pub authenticated: Option<u32>,
@@ -82,5 +94,19 @@ mod tests {
     fn mac_display_is_uppercase_colon_separated() {
         let mac = MacAddr([0xaa, 0xbb, 0xcc, 0x01, 0x23, 0xef]);
         assert_eq!(mac.to_string(), "AA:BB:CC:01:23:EF");
+    }
+
+    #[test]
+    fn key_kind_display_matches_variant_name() {
+        assert_eq!(KeyKind::LinkKey.to_string(), "LinkKey");
+        assert_eq!(KeyKind::LongTermKey.to_string(), "LongTermKey");
+        assert_eq!(
+            KeyKind::PeripheralLongTermKey.to_string(),
+            "PeripheralLongTermKey"
+        );
+        assert_eq!(
+            KeyKind::IdentityResolvingKey.to_string(),
+            "IdentityResolvingKey"
+        );
     }
 }
