@@ -19,6 +19,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- **GUI: device-first layout.** The device list is now the main body of the
+  window instead of a collapsed "Details" drawer: diverged devices are grouped
+  on top with pre-checked sync boxes, in-sync and single-OS devices sit dimmed
+  below, and the Sync button shows a live selection count. Clicking a row
+  expands per-OS detail (key kinds with a truncated hex prefix, modified time,
+  newest copy). This also fixes the Sync button staying disabled until the
+  drawer was opened.
+
 - **Live-root writes allowed while bluetoothd is stopped.** Syncing into the
   running system's BlueZ store is refused only if a `bluetoothd` process is
   detected; with the Bluetooth service stopped (`systemctl stop bluetooth`)
