@@ -4,7 +4,7 @@ v0 (milestones 1-6) covered Linux-only read + divergence detection with a CLI. T
 
 ## v1 — write support, cross-OS read
 
-The goal of v1 is to deliver on the problem statement's primary promise: close divergence automatically, across all three OSes, without opening a terminal.
+The goal of v1 is to deliver on the problem statement's primary promise: close divergence automatically across Linux and Windows, without opening a terminal. macOS (M10) is deferred post-v1 pending a maintainer with hardware to test against — the problem statement's "all three OSes" ambition carries into v1.x or v2.
 
 ### M7. Linux write (BlueZ → BlueZ) — shipped (`7927f5b`)
 
@@ -31,15 +31,11 @@ Expand coverage to the second OS. Divergence detection then works Linux ↔ Wind
 
 Close the Linux ↔ Windows loop. Mirror of M7 but writing into the registry hive. Backup-before-write becomes "copy the SYSTEM hive to a timestamped backup" — expensive but safe.
 
-### M10. macOS plist read + write
+### M10. macOS plist read + write — deferred post-v1
 
-Third OS. `com.apple.Bluetooth.plist` via the `plist` crate. Technically simpler than Windows:
+No maintainer-accessible macOS install to validate against, and the APFS-from-Linux mount story (likely `apfs-fuse`, a non-code prerequisite) adds friction that isn't worth paying without a user who actually needs it. Shipping v1 without M10 rather than blocking on it. Pick back up when someone with a Mac asks or offers to test.
 
-- Read: a `plist::Value::Dictionary` parse.
-- Write: re-serialize and replace.
-- Backup: copy the plist file.
-
-Open question: APFS access on a cold mount from Linux. May require `apfs-fuse` — flagging as a non-code prerequisite.
+The design, when it happens: `com.apple.Bluetooth.plist` via the `plist` crate. Technically simpler than Windows — read is a `plist::Value::Dictionary` parse, write re-serializes and replaces, backup copies the plist file.
 
 ### M11. OS autodetection — Layers 1+2 shipped (`786e1c9`); Layer 2.5 deferred
 
