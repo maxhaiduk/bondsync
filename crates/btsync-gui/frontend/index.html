@@ -1,0 +1,54 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>btsync</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header>
+    <div class="title">btsync</div>
+  </header>
+
+  <main>
+    <section class="cards">
+      <div class="card" id="card-source">
+        <div class="icon">◉</div>
+        <div class="card-title">Source</div>
+        <div class="card-body" id="source-body"><span class="muted">—</span></div>
+      </div>
+
+      <div class="arrow">→</div>
+
+      <div class="card" id="card-targets">
+        <div class="icon">☑</div>
+        <div class="card-title">Targets</div>
+        <div class="card-body" id="targets-body"><span class="muted">—</span></div>
+      </div>
+
+      <div class="arrow">→</div>
+
+      <div class="card" id="card-sync">
+        <div class="icon" id="sync-icon">⟳</div>
+        <div class="card-title">Sync</div>
+        <div class="card-body sync-body">
+          <button id="sync-btn" disabled>Sync</button>
+        </div>
+      </div>
+    </section>
+
+    <div class="divider"></div>
+
+    <div class="status scanning" id="status">
+      <span id="status-icon">⟳</span>
+      <span id="status-text">Scanning…</span>
+      <button id="rescan-btn" class="chip" title="Rescan mounted OS installs">⟳ Rescan</button>
+      <button id="details-toggle" class="chip" hidden>Details ▾</button>
+    </div>
+
+    <div class="details" id="details" hidden></div>
+  </main>
+
+  <script src="app.js"></script>
+</body>
+</html>
