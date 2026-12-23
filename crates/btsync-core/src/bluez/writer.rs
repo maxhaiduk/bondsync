@@ -38,6 +38,29 @@ pub fn is_live_root(target_root: &Path) -> Result<bool> {
     Ok(target == live)
 }
 
+/// True if a bluetoothd process is currently running (procfs scan).
+///
+/// Writing the live root's key store is safe only while the daemon is
+/// stopped: bluetoothd caches keys in memory and rewrites `info` files on
+/// its own schedule, clobbering concurrent edits.
+pub fn bluetoothd_running() -> bool {
+    let Ok(entries) = fs::read_dir("/proc") else {
+        return false;
+    };
+    for entry in entries.flatten() {
+        let name = entry.file_name();
+        if !name.to_string_lossy().bytes().all(|b| b.is_ascii_digit()) {
+            continue;
+        }
+        if let Ok(comm) = fs::read_to_string(entry.path().join("comm")) {
+            if comm.trim() == "bluetoothd" {
+                return true;
+            }
+        }
+    }
+    false
+}
+
 pub fn backup_suffix(now: SystemTime) -> String {
     let secs = now
         .duration_since(UNIX_EPOCH)

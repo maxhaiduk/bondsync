@@ -1,7 +1,11 @@
 use std::collections::{BTreeMap, BTreeSet};
+use std::path::PathBuf;
+use std::time::SystemTime;
 
+use crate::discovery::SourceKind;
 use crate::divergence::{ComparisonStatus, DivergenceReport};
 use crate::model::{keys_compatible, MacAddr, PairingKey};
+use crate::{bluez, windows};
 
 #[derive(Debug)]
 pub struct DevicePlan {
@@ -149,6 +153,136 @@ pub fn build_plan(inputs: PlanInputs<'_>) -> Result<(SyncPlan, Vec<Warning>), Pl
     });
 
     Ok((plan, warnings))
+}
+
+pub struct Mount {
+    pub label: String,
+    pub root: PathBuf,
+    pub kind: SourceKind,
+}
+
+#[derive(Debug)]
+pub enum ApplyOutcome {
+    Written { backup: PathBuf },
+    Unchanged,
+    Failed { error: String },
+}
+
+#[derive(Debug, thiserror::Error)]
+pub enum ApplyError {
+    #[error(
+        "refusing to write to the running system at {} while bluetoothd is running; \
+stop the Bluetooth service first (systemctl stop bluetooth) and retry, \
+or use the live-USB image (M13) once it ships",
+        root.display()
+    )]
+    LiveRootTarget { root: PathBuf },
+
+    #[error("{label}: {source}")]
+    LiveRootCheck {
+        label: String,
+        source: crate::Error,
+    },
+
+    #[error("internal: target {label} not found among mounts")]
+    UnknownTarget { label: String },
+}
+
+/// Execute a sync plan: back up and overwrite each target's key store.
+///
+/// Upfront safety checks (unknown target, writing to the live root) abort
+/// with an error before anything is written. Per-entry write failures are
+/// non-fatal and reported in the returned outcomes, which parallel
+/// `plan.entries`.
+pub fn apply(
+    plan: &SyncPlan,
+    mounts: &[Mount],
+    now: SystemTime,
+) -> Result<Vec<ApplyOutcome>, ApplyError> {
+    let mount_by_label: BTreeMap<&str, &Mount> =
+        mounts.iter().map(|m| (m.label.as_str(), m)).collect();
+
+    // Live-root refusal is BlueZ-only: the Windows partition is always offline
+    // from this process (dirty-hive check catches the equivalent case there).
+    let target_labels: BTreeSet<&str> =
+        plan.entries.iter().map(|e| e.target.as_str()).collect();
+    for label in &target_labels {
+        let Some(mount) = mount_by_label.get(label) else {
+            return Err(ApplyError::UnknownTarget {
+                label: label.to_string(),
+            });
+        };
+        if matches!(mount.kind, SourceKind::Bluez) {
+            match bluez::is_live_root(&mount.root) {
+                // Writing the live root is safe while bluetoothd is stopped:
+                // the daemon re-reads the store on its next start.
+                Ok(true) if bluez::bluetoothd_running() => {
+                    return Err(ApplyError::LiveRootTarget {
+                        root: mount.root.clone(),
+                    })
+                }
+                Ok(_) => {}
+                Err(source) => {
+                    return Err(ApplyError::LiveRootCheck {
+                        label: label.to_string(),
+                        source,
+                    })
+                }
+            }
+        }
+    }
+
+    let mut outcomes: Vec<Option<ApplyOutcome>> = Vec::new();
+    outcomes.resize_with(plan.entries.len(), || None);
+
+    // BlueZ targets: write per-entry.
+    for (i, entry) in plan.entries.iter().enumerate() {
+        let mount = mount_by_label[entry.target.as_str()];
+        if !matches!(mount.kind, SourceKind::Bluez) {
+            continue;
+        }
+        let info_path = bluez::device_info_path(&mount.root, entry.adapter, entry.device);
+        outcomes[i] = Some(match bluez::write_device_info(&info_path, &entry.keys, now) {
+            Ok(backup) => ApplyOutcome::Written { backup },
+            Err(err) => ApplyOutcome::Failed {
+                error: err.to_string(),
+            },
+        });
+    }
+
+    // Windows targets: group entries by target label, one hive write per group.
+    let mut by_windows_target: BTreeMap<&str, Vec<(usize, &DevicePlan)>> = BTreeMap::new();
+    for (i, entry) in plan.entries.iter().enumerate() {
+        let mount = mount_by_label[entry.target.as_str()];
+        if matches!(mount.kind, SourceKind::Windows) {
+            by_windows_target
+                .entry(entry.target.as_str())
+                .or_default()
+                .push((i, entry));
+        }
+    }
+    for (label, group) in by_windows_target {
+        let mount = mount_by_label[label];
+        let entries: Vec<&DevicePlan> = group.iter().map(|(_, e)| *e).collect();
+        let result = windows::write_devices(&mount.root, &entries, now);
+        for (i, _) in &group {
+            outcomes[*i] = Some(match &result {
+                Ok(Some(backup)) => ApplyOutcome::Written {
+                    backup: backup.clone(),
+                },
+                // Idempotent: hive already matched, nothing written or backed up.
+                Ok(None) => ApplyOutcome::Unchanged,
+                Err(err) => ApplyOutcome::Failed {
+                    error: err.to_string(),
+                },
+            });
+        }
+    }
+
+    Ok(outcomes
+        .into_iter()
+        .map(|o| o.expect("every plan entry targets a known mount"))
+        .collect())
 }
 
 #[cfg(test)]
