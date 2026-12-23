@@ -109,6 +109,25 @@ Ranked by invasiveness:
 3. **Disable the Hands-Free endpoint entirely.** Device Manager → `Hands-Free AG Audio` → Disable device. Stereo stays locked on, no mic ever on the headset. Nuclear option.
 4. **Replace the headset** with an LE Audio-capable model and a Windows 11 23H2+ laptop. Long-term fix.
 
+## Worked example: gaming + VoIP call simultaneously (Windows 10, Classic-BT headset)
+
+Scenario: play Dota 2 through Bluetooth headphones *while* on a Viber call, without the game audio dropping to telephone quality when the call starts. Below is the exact setup; the mechanism is mitigation #1 above.
+
+Config:
+
+- **Windows → Settings → System → Sound → Input**: `Laptop microphone` (not the Soundcore). Do the same under *Advanced sound options → Recording* for Communications default.
+- **Viber → Settings → Audio & Video → Speakers**: `Soundcore Q35 Stereo` (not `Soundcore Q35 Hands-Free`).
+- **Viber → Settings → Audio & Video → Microphone**: `Laptop microphone`.
+- **Dota 2**: no config needed — uses the system default output, which is Soundcore Stereo.
+
+Why this works: nothing in the chain ever asks for the Soundcore's HFP endpoint. The headset stays in A2DP. Dota's stereo audio and Viber's call audio both flow through the same A2DP stream (Windows mixes them). The mic input comes from the laptop, so neither app triggers the profile switch.
+
+Caveats:
+
+- The laptop mic quality will be whatever your laptop has. If a call participant complains, upgrade to a USB mic — same chain, better capture.
+- Some VoIP apps hard-code the Communications default device and ignore in-app audio settings. Viber generally respects them; Teams and Zoom are inconsistent across versions. If the game audio still drops when a call starts, the app is forcing HFP — check its "advanced audio" / "tethered device" settings for an override.
+- Call participants will hear your side in Soundcore's mic position (= laptop mic position). Relative audio localization in the game is unaffected.
+
 ## Further reading
 
 - Microsoft Q&A on preventing the HFP switch: https://learn.microsoft.com/en-us/answers/questions/4277306/how-to-prevent-switch-from-stereo-to-hands-free-pr
