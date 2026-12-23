@@ -7,7 +7,27 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- **GUI sync flow (M12).** `btsync-gui` can now close divergence, not just
+  report it: a source picker (when more than one OS install is detected),
+  per-device checkboxes in the details drawer, and a Sync button that shows a
+  dry-run preview (device → target, key kinds, planned backup path) before
+  anything is written. Confirming applies the plan via the same core logic as
+  the CLI and reports per-entry results (written + backup path / unchanged /
+  failed).
+
 ### Changed
+
+- **Live-root writes allowed while bluetoothd is stopped.** Syncing into the
+  running system's BlueZ store is refused only if a `bluetoothd` process is
+  detected; with the Bluetooth service stopped (`systemctl stop bluetooth`)
+  the write proceeds, since the daemon re-reads the store on its next start.
+  The refusal message now says how to proceed.
+- **Sync apply logic moved into `btsync-core`.** The write orchestration
+  (live-root refusal, per-device BlueZ writes, grouped Windows hive writes,
+  backups) moved from the CLI into `btsync_core::sync::apply`, so the CLI and
+  GUI share one implementation. CLI behavior is unchanged.
 
 - **`sync` output on empty plan.** When nothing needs syncing (e.g. all
   targets already in sync, or `--only` named an in-sync device), `btsync sync`
