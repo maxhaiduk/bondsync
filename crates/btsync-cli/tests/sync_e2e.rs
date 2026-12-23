@@ -307,6 +307,46 @@ fn sync_writes_windows_target_and_closes_divergence() {
 }
 
 #[test]
+fn sync_empty_plan_prints_nothing_to_sync_and_no_table() {
+    // Target already matches source: plan is empty. Output should be a single
+    // "nothing to sync" line, with no table header or border rendered.
+    let tmp = TempDir::new().unwrap();
+    let mirror = tmp.path().join("mirror");
+    copy_tree(Path::new("../../fixtures/sample"), &mirror);
+
+    let out = Command::new(btsync())
+        .args([
+            "sync",
+            "--from",
+            "sample",
+            "--dry-run",
+            "sample=../../fixtures/sample",
+        ])
+        .arg(format!("mirror={}", mirror.display()))
+        .output()
+        .expect("spawn btsync");
+    assert!(
+        out.status.success(),
+        "stderr: {}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+    let stdout = String::from_utf8_lossy(&out.stdout);
+    assert!(
+        stdout.contains("nothing to sync"),
+        "expected 'nothing to sync', got:\n{stdout}"
+    );
+    assert!(
+        !stdout.contains("DRY RUN"),
+        "empty plan should not print the DRY RUN banner, got:\n{stdout}"
+    );
+    assert!(
+        !stdout.contains("Backup path"),
+        "empty plan should not render the table, got:\n{stdout}"
+    );
+    assert_eq!(count_backup_files(&mirror), 0);
+}
+
+#[test]
 fn sync_requires_source_selection() {
     let out = Command::new(btsync())
         .args(["sync", "sample=../../fixtures/sample"])
