@@ -534,8 +534,12 @@ fn run_sync(mounts: Vec<String>, from: String, only: Vec<String>, dry_run: bool)
         parsed.iter().map(|p| (p.label.as_str(), p)).collect();
 
     if dry_run {
-        println!("DRY RUN - no changes written");
-        print_plan_table(&plan, &mount_by_label, None);
+        if plan.entries.is_empty() {
+            println!("nothing to sync");
+        } else {
+            println!("DRY RUN - no changes written");
+            print_plan_table(&plan, &mount_by_label, None);
+        }
         return ExitCode::SUCCESS;
     }
 
@@ -627,10 +631,14 @@ or use the live-USB image (M13) once it ships",
         }
     }
 
-    println!("SYNCED");
-    let backup_lookup: std::collections::BTreeMap<usize, &PathBuf> =
-        backups.iter().map(|(i, p)| (*i, p)).collect();
-    print_plan_table(&plan, &mount_by_label, Some(&backup_lookup));
+    if plan.entries.is_empty() {
+        println!("nothing to sync");
+    } else {
+        println!("SYNCED");
+        let backup_lookup: std::collections::BTreeMap<usize, &PathBuf> =
+            backups.iter().map(|(i, p)| (*i, p)).collect();
+        print_plan_table(&plan, &mount_by_label, Some(&backup_lookup));
+    }
 
     if !failures.is_empty() {
         eprintln!("\n{} failure(s):", failures.len());
