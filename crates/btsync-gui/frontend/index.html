@@ -11,42 +11,23 @@
   </header>
 
   <main>
-    <section class="cards">
-      <div class="card" id="card-source">
-        <div class="icon">◉</div>
-        <div class="card-title">Source</div>
-        <div class="card-body" id="source-body"><span class="muted">—</span></div>
-      </div>
-
-      <div class="arrow">→</div>
-
-      <div class="card" id="card-targets">
-        <div class="icon">☑</div>
-        <div class="card-title">Targets</div>
-        <div class="card-body" id="targets-body"><span class="muted">—</span></div>
-      </div>
-
-      <div class="arrow">→</div>
-
-      <div class="card" id="card-sync">
-        <div class="icon" id="sync-icon">⟳</div>
-        <div class="card-title">Sync</div>
-        <div class="card-body sync-body">
-          <button id="sync-btn" disabled>Sync</button>
-        </div>
-      </div>
-    </section>
-
-    <div class="divider"></div>
-
     <div class="status scanning" id="status">
       <span id="status-icon">⟳</span>
       <span id="status-text">Scanning…</span>
       <button id="rescan-btn" class="chip" title="Rescan mounted OS installs">⟳ Rescan</button>
-      <button id="details-toggle" class="chip" hidden>Details ▾</button>
     </div>
 
-    <div class="details" id="details" hidden></div>
+    <div class="toolbar" id="toolbar" hidden>
+      <span class="toolbar-label">Sync from:</span>
+      <span id="source-body"></span>
+      <span class="toolbar-targets" id="targets-body"></span>
+    </div>
+
+    <div class="devices" id="devices"></div>
+
+    <div class="syncbar">
+      <button id="sync-btn" disabled>Sync</button>
+    </div>
   </main>
 
   <div class="modal-overlay" id="modal" hidden>

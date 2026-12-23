@@ -30,23 +30,26 @@ async function doScan() {
 function render(report) {
   if (report.error) {
     setStatus("error", "✕", report.error);
+    $("toolbar").hidden = true;
+    $("devices").innerHTML = "";
+    updateSyncButton();
     return;
   }
 
   const installs = report.installs;
   if (installs.length === 0) {
-    $("source-body").innerHTML = `<span class="muted">No OS detected</span>`;
-    $("targets-body").innerHTML = `<span class="muted">No OS detected</span>`;
     setStatus("empty", "—", "No OS installs detected under /proc/mounts");
+    $("toolbar").hidden = true;
+    $("devices").innerHTML = "";
+    updateSyncButton();
     return;
   }
 
-  renderSourcePicker(installs);
-  renderTargets(installs);
+  renderToolbar(installs);
+  renderDevices(report);
+  updateSyncButton();
 
   const diverged = report.diverged_count;
-  const detailsToggle = $("details-toggle");
-
   if (diverged === 0) {
     const total = report.devices.length;
     setStatus(
@@ -54,112 +57,150 @@ function render(report) {
       "✓",
       `${total} device${plural(total)} in sync across ${installs.length} OS${installs.length === 1 ? "" : "es"}`,
     );
-    $("sync-icon").textContent = "✓";
-    $("sync-btn").disabled = true;
-    $("sync-btn").title = "Nothing to sync";
   } else {
     setStatus(
       "warn",
       "⚠",
       `${diverged} device${plural(diverged)} need${diverged === 1 ? "s" : ""} syncing`,
     );
-    $("sync-icon").textContent = "⟳";
-    updateSyncButton();
   }
-
-  detailsToggle.hidden = report.devices.length === 0;
-  renderDetails(report);
 }
 
-function renderSourcePicker(installs) {
+function renderToolbar(installs) {
+  $("toolbar").hidden = false;
   const source = installs.find((i) => i.label === selectedSource) || installs[0];
   selectedSource = source.label;
 
   if (installs.length === 1) {
-    $("source-body").innerHTML =
-      `<strong>${esc(source.label)}</strong>` +
-      `<span class="muted" style="font-size:11px">${esc(source.device_count)} device${plural(source.device_count)}</span>`;
-    return;
-  }
-
-  const options = installs
-    .map(
-      (i) =>
-        `<option value="${esc(i.label)}" ${i.label === selectedSource ? "selected" : ""}>${esc(i.label)}</option>`,
-    )
-    .join("");
-  $("source-body").innerHTML =
-    `<select id="source-select">${options}</select>` +
-    `<span class="muted" style="font-size:11px">${esc(source.device_count)} device${plural(source.device_count)}</span>`;
-  $("source-select").addEventListener("change", (e) => {
-    selectedSource = e.target.value;
-    renderSourcePicker(currentReport.installs);
-    renderTargets(currentReport.installs);
-  });
-}
-
-function renderTargets(installs) {
-  const targets = installs.filter((i) => i.label !== selectedSource);
-  if (targets.length === 0) {
-    $("targets-body").innerHTML = `<span class="muted">No other OS detected</span>`;
+    $("source-body").innerHTML = `<strong>${esc(source.label)}</strong>`;
   } else {
-    $("targets-body").innerHTML = targets
-      .map((t) => `<strong>${esc(t.label)}</strong>`)
+    const options = installs
+      .map(
+        (i) =>
+          `<option value="${esc(i.label)}" ${i.label === selectedSource ? "selected" : ""}>${esc(i.label)}</option>`,
+      )
       .join("");
+    $("source-body").innerHTML = `<select id="source-select">${options}</select>`;
+    $("source-select").addEventListener("change", (e) => {
+      selectedSource = e.target.value;
+      renderToolbar(currentReport.installs);
+    });
   }
+
+  const targets = installs.filter((i) => i.label !== selectedSource);
+  $("targets-body").innerHTML = targets.length
+    ? `→ writes to: <strong>${targets.map((t) => esc(t.label)).join(", ")}</strong>`
+    : `<span class="muted">no other OS detected</span>`;
 }
 
 function checkedMacs() {
-  return [...document.querySelectorAll("#details input[data-mac]:checked")].map(
+  return [...document.querySelectorAll("#devices input[data-mac]:checked")].map(
     (cb) => cb.dataset.mac,
   );
 }
 
 function updateSyncButton() {
-  if (!currentReport || currentReport.diverged_count === 0) return;
-  const n = checkedMacs().length;
   const btn = $("sync-btn");
+  if (!currentReport || currentReport.error || currentReport.diverged_count === 0) {
+    btn.disabled = true;
+    btn.textContent = "Nothing to sync";
+    return;
+  }
+  const n = checkedMacs().length;
   btn.disabled = n === 0;
-  btn.title = n === 0 ? "No devices selected" : `Sync ${n} device${plural(n)}`;
+  btn.textContent =
+    n === 0 ? "No devices selected" : `Sync ${n} device${plural(n)}`;
 }
 
-function renderDetails(report) {
-  const el = $("details");
+function renderDevices(report) {
+  const el = $("devices");
   if (report.devices.length === 0) {
     el.innerHTML = `<p class="muted" style="padding:14px">No devices found on any OS.</p>`;
     return;
   }
-  const rows = report.devices
-    .map((d) => {
-      const perSrc = d.per_source
-        .map(
-          (ps) =>
-            `<span class="per-src ${ps.present ? "present" : "absent"}">` +
-              `${esc(ps.label)} <span class="dot">${ps.present ? "●" : "○"}</span>` +
-            `</span>`,
-        )
-        .join("");
-      const name = d.name ? ` <span class="dev-name">— ${esc(d.name)}</span>` : "";
-      const checkbox =
-        d.status === "diverged"
-          ? `<input type="checkbox" data-mac="${esc(d.device)}" checked>`
-          : `<input type="checkbox" disabled>`;
-      return `
-        <div class="device-row ${d.status}">
-          <div class="dev-main">
-            ${checkbox}
-            <span class="dev-mac">${esc(d.device)}</span>${name}
-            <span class="dev-status">${statusLabel(d)}</span>
-          </div>
-          <div class="dev-sources">${perSrc}</div>
-        </div>
-      `;
+
+  const needsSync = report.devices.filter((d) => d.status === "diverged");
+  const rest = report.devices.filter((d) => d.status !== "diverged");
+
+  let html = "";
+  if (needsSync.length) {
+    html +=
+      `<div class="group-header warn">Needs sync (${needsSync.length})</div>` +
+      needsSync.map(deviceRow).join("");
+  }
+  if (rest.length) {
+    html +=
+      `<div class="group-header">No action needed (${rest.length})</div>` +
+      rest.map(deviceRow).join("");
+  }
+  el.innerHTML = html;
+
+  el.querySelectorAll("input[data-mac]").forEach((cb) => {
+    cb.addEventListener("click", (e) => e.stopPropagation());
+    cb.addEventListener("change", updateSyncButton);
+  });
+  el.querySelectorAll(".dev-main").forEach((main) => {
+    main.addEventListener("click", () => {
+      const detail = main.nextElementSibling;
+      detail.hidden = !detail.hidden;
+      main.querySelector(".caret").textContent = detail.hidden ? "▾" : "▴";
+    });
+  });
+}
+
+function deviceRow(d) {
+  const checkbox =
+    d.status === "diverged"
+      ? `<input type="checkbox" data-mac="${esc(d.device)}" checked>`
+      : `<span class="cb-spacer"></span>`;
+  const primary = d.name
+    ? `<span class="dev-primary">${esc(d.name)}</span><span class="dev-mac">${esc(d.device)}</span>`
+    : `<span class="dev-primary dev-mac">${esc(d.device)}</span>`;
+  const dots = d.per_source
+    .map(
+      (ps) =>
+        `<span class="per-src ${ps.present ? "present" : "absent"}">` +
+          `${esc(ps.label)} <span class="dot">${ps.present ? "●" : "○"}</span>` +
+        `</span>`,
+    )
+    .join("");
+  return `
+    <div class="device-row ${d.status}">
+      <div class="dev-main">
+        ${checkbox}
+        ${primary}
+        <span class="dev-status">${statusLabel(d)}</span>
+        <span class="dev-sources">${dots}</span>
+        <span class="caret">▾</span>
+      </div>
+      <div class="dev-detail" hidden>${detailHtml(d)}</div>
+    </div>
+  `;
+}
+
+function detailHtml(d) {
+  const rows = d.per_source
+    .map((ps) => {
+      if (!ps.present) {
+        return `<div class="detail-row"><span class="detail-src">${esc(ps.label)}</span><span class="muted">not paired</span></div>`;
+      }
+      const keys = ps.keys
+        .map((k) => `${esc(k.kind)} <span class="dev-mac">${esc(k.hex_prefix)}…</span>`)
+        .join(", ");
+      const when = ps.modified_epoch
+        ? new Date(ps.modified_epoch * 1000).toLocaleString(undefined, {
+            dateStyle: "medium",
+            timeStyle: "short",
+          })
+        : "?";
+      return `<div class="detail-row"><span class="detail-src">${esc(ps.label)}</span><span>${keys}</span><span class="muted">modified ${esc(when)}</span></div>`;
     })
     .join("");
-  el.innerHTML = rows;
-  el.querySelectorAll("input[data-mac]").forEach((cb) =>
-    cb.addEventListener("change", updateSyncButton),
-  );
+  const newest =
+    d.status === "diverged" && d.newest
+      ? `<div class="detail-newest">newest copy: ${esc(d.newest)}</div>`
+      : "";
+  return rows + newest;
 }
 
 async function openPreview() {
@@ -292,7 +333,7 @@ function closeModal() {
 function statusLabel(d) {
   if (d.status === "in_sync") return "in sync";
   if (d.status === "orphan") return "only on one OS";
-  return `diverged (newest: ${esc(d.newest || "?")})`;
+  return "diverged";
 }
 
 function setStatus(cls, icon, text) {
@@ -315,12 +356,6 @@ function esc(s) {
     "'": "&#39;",
   })[c]);
 }
-
-$("details-toggle").addEventListener("click", () => {
-  const d = $("details");
-  d.hidden = !d.hidden;
-  $("details-toggle").textContent = d.hidden ? "Details ▾" : "Details ▴";
-});
 
 $("rescan-btn").addEventListener("click", doScan);
 $("sync-btn").addEventListener("click", openPreview);

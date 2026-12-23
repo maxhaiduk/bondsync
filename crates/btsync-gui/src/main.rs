@@ -5,7 +5,7 @@ use std::str::FromStr;
 use std::time::SystemTime;
 
 use btsync_core::discovery::{disambiguate_labels, discover_mounts, probe, ProbedSource, SourceKind};
-use btsync_core::divergence::{compare, ComparisonStatus, SourceView};
+use btsync_core::divergence::{compare, ComparisonStatus, DeviceSnapshot, SourceView};
 use btsync_core::model::{Adapter, MacAddr};
 use btsync_core::source::{BluezSource, KeyStoreSource, WindowsSource};
 use btsync_core::sync::{apply, build_plan, ApplyOutcome, Mount, PlanInputs};
@@ -21,9 +21,18 @@ struct OsInstall {
 }
 
 #[derive(Serialize, Clone)]
+struct KeyLine {
+    kind: String,
+    // Truncated on purpose: full key material stays opt-in (CLI --show-keys).
+    hex_prefix: String,
+}
+
+#[derive(Serialize, Clone)]
 struct PerSource {
     label: String,
     present: bool,
+    keys: Vec<KeyLine>,
+    modified_epoch: Option<u64>,
 }
 
 #[derive(Serialize, Clone)]
@@ -131,43 +140,48 @@ fn scan() -> ScanReport {
     let mut diverged_count = 0usize;
 
     for dc in &report.devices {
-        let mut per_source: Vec<PerSource> = labels
-            .iter()
-            .map(|l| PerSource {
-                label: l.clone(),
-                present: false,
-            })
-            .collect();
-
-        let (status, newest, name, present_sources) = match &dc.status {
-            ComparisonStatus::InSync { snapshots } => (
-                "in_sync",
-                None,
-                snapshots.iter().find_map(|s| s.name.clone()),
-                snapshots.iter().map(|s| s.source.clone()).collect::<Vec<_>>(),
-            ),
+        let (status, newest, snaps): (&str, Option<String>, Vec<&DeviceSnapshot>) = match &dc.status
+        {
+            ComparisonStatus::InSync { snapshots } => ("in_sync", None, snapshots.iter().collect()),
             ComparisonStatus::Diverged { snapshots, newest } => {
                 diverged_count += 1;
-                (
-                    "diverged",
-                    Some(newest.clone()),
-                    snapshots.iter().find_map(|s| s.name.clone()),
-                    snapshots.iter().map(|s| s.source.clone()).collect::<Vec<_>>(),
-                )
+                ("diverged", Some(newest.clone()), snapshots.iter().collect())
             }
-            ComparisonStatus::Orphan { snapshot } => (
-                "orphan",
-                None,
-                snapshot.name.clone(),
-                vec![snapshot.source.clone()],
-            ),
+            ComparisonStatus::Orphan { snapshot } => ("orphan", None, vec![snapshot]),
         };
 
-        for src_label in &present_sources {
-            if let Some(ps) = per_source.iter_mut().find(|p| &p.label == src_label) {
-                ps.present = true;
-            }
-        }
+        let name = snaps.iter().find_map(|s| s.name.clone());
+        let per_source: Vec<PerSource> = labels
+            .iter()
+            .map(|l| match snaps.iter().find(|s| &s.source == l) {
+                Some(s) => PerSource {
+                    label: l.clone(),
+                    present: true,
+                    keys: s
+                        .keys
+                        .iter()
+                        .map(|k| KeyLine {
+                            kind: k.kind.to_string(),
+                            hex_prefix: k.value[..4]
+                                .iter()
+                                .map(|b| format!("{b:02X}"))
+                                .collect(),
+                        })
+                        .collect(),
+                    modified_epoch: s
+                        .mtime
+                        .duration_since(SystemTime::UNIX_EPOCH)
+                        .ok()
+                        .map(|d| d.as_secs()),
+                },
+                None => PerSource {
+                    label: l.clone(),
+                    present: false,
+                    keys: Vec::new(),
+                    modified_epoch: None,
+                },
+            })
+            .collect();
 
         devices.push(DeviceRow {
             adapter: dc.adapter.to_string(),
