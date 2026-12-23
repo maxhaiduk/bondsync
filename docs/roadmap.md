@@ -41,7 +41,7 @@ Third OS. `com.apple.Bluetooth.plist` via the `plist` crate. Technically simpler
 
 Open question: APFS access on a cold mount from Linux. May require `apfs-fuse` — flagging as a non-code prerequisite.
 
-### M11. OS autodetection
+### M11. OS autodetection — Layers 1+2 shipped (`786e1c9`); Layer 2.5 deferred
 
 `btsync scan` with no arguments should Just Work: find every mounted OS install on the machine and scan them all. Plugs into the [[source]] trait — each adapter gains a `probe(mount) -> Option<Self>` method, and discovery iterates mounts × probes.
 
