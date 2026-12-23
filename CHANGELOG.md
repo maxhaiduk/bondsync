@@ -5,6 +5,15 @@ All notable changes to this project will be documented in this file.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Changed
+
+- **`sync` output on empty plan.** When nothing needs syncing (e.g. all
+  targets already in sync, or `--only` named an in-sync device), `btsync sync`
+  now prints a single `nothing to sync` line instead of rendering an empty
+  table. Applies to both dry-run and live-run paths.
+
 ## [0.1.0] — 2026-12-23
 
 First tagged release. Covers cross-OS read and write for Linux (BlueZ) and
