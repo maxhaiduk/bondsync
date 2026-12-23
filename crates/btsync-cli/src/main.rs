@@ -5,6 +5,7 @@ use std::str::FromStr;
 use std::time::{SystemTime, UNIX_EPOCH};
 
 use btsync_core::bluez;
+use btsync_core::discovery::{self, ProbedSource, SourceKind};
 use btsync_core::divergence::{
     compare, ComparisonStatus, DeviceComparison, DeviceSnapshot, DivergenceReport, SourceView,
 };
@@ -33,7 +34,7 @@ enum Command {
     /// Scan one or more mounted partitions and show key divergence
     Scan {
         /// Mount points to scan. Each arg is a path, or `label=path` to override the auto-derived label.
-        #[arg(required = true)]
+        /// If omitted, btsync auto-discovers OS installs from /proc/mounts.
         mounts: Vec<String>,
         #[arg(long, value_enum, default_value_t = Format::Table)]
         format: Format,
@@ -82,11 +83,21 @@ fn main() -> ExitCode {
 }
 
 fn run_scan(mounts: Vec<String>, format: Format, show_keys: bool) -> ExitCode {
-    let parsed: Vec<ParsedMount> = match mounts.into_iter().map(parse_mount).collect() {
-        Ok(s) => s,
-        Err(err) => {
-            eprintln!("{err}");
-            return ExitCode::from(2);
+    let parsed: Vec<ParsedMount> = if mounts.is_empty() {
+        match auto_discover() {
+            Ok(v) => v,
+            Err(err) => {
+                eprintln!("{err}");
+                return ExitCode::from(2);
+            }
+        }
+    } else {
+        match mounts.into_iter().map(parse_mount).collect() {
+            Ok(s) => s,
+            Err(err) => {
+                eprintln!("{err}");
+                return ExitCode::from(2);
+            }
         }
     };
 
@@ -137,34 +148,57 @@ fn parse_mount(arg: String) -> Result<ParsedMount, String> {
         (None, PathBuf::from(&arg))
     };
 
-    let has_bluez = root.join("var/lib/bluetooth").is_dir();
-    let has_windows = root.join("Windows/System32/config/SYSTEM").is_file();
-
-    let kind = match (has_bluez, has_windows) {
-        (true, true) => {
-            eprintln!(
-                "warning: {} looks like both a BlueZ and a Windows mount; using BlueZ",
-                root.display()
-            );
-            SourceKind::Bluez
-        }
-        (true, false) => SourceKind::Bluez,
-        (false, true) => SourceKind::Windows,
-        (false, false) => {
-            return Err(format!(
-                "{}: no recognised OS store found (looked for var/lib/bluetooth and Windows/System32/config/SYSTEM)",
-                root.display()
-            ));
-        }
+    let Some(probed) = discovery::probe(&root) else {
+        return Err(format!(
+            "{}: no recognised OS store found (looked for var/lib/bluetooth and Windows/System32/config/SYSTEM)",
+            root.display()
+        ));
     };
 
-    let label = label_override.unwrap_or_else(|| {
-        root.file_name()
-            .map(|s| s.to_string_lossy().into_owned())
-            .unwrap_or_else(|| root.to_string_lossy().into_owned())
-    });
+    let label = label_override.unwrap_or(probed.label);
+    Ok(ParsedMount {
+        label,
+        root,
+        kind: probed.kind,
+    })
+}
 
-    Ok(ParsedMount { label, root, kind })
+// Zero-arg scan: read /proc/mounts, probe each candidate, keep OS installs,
+// disambiguate colliding labels, warn about live-root inclusion.
+fn auto_discover() -> Result<Vec<ParsedMount>, String> {
+    let mounts = discovery::discover_mounts();
+    let mut probed: Vec<(ProbedSource, PathBuf)> = Vec::new();
+    for m in mounts {
+        if let Some(p) = discovery::probe(&m.path) {
+            probed.push((p, m.path));
+        }
+    }
+    if probed.is_empty() {
+        return Err(
+            "no OS installs found in /proc/mounts; pass mounts explicitly \
+                    (e.g. btsync scan /path/to/linux /path/to/windows)"
+                .to_string(),
+        );
+    }
+    // Live-root is included by design; warn so the user knows its keys may
+    // move under us while we read.
+    for (_, root) in &probed {
+        if root == &PathBuf::from("/") {
+            eprintln!(
+                "note: scanning the live system at /; its keys may be modified while btsync runs"
+            );
+            break;
+        }
+    }
+    discovery::disambiguate_labels(&mut probed);
+    Ok(probed
+        .into_iter()
+        .map(|(p, root)| ParsedMount {
+            label: p.label,
+            root,
+            kind: p.kind,
+        })
+        .collect())
 }
 
 fn parsed_to_source(p: &ParsedMount) -> Box<dyn KeyStoreSource> {
@@ -178,12 +212,6 @@ fn parsed_to_source(p: &ParsedMount) -> Box<dyn KeyStoreSource> {
             root: p.root.clone(),
         }),
     }
-}
-
-#[derive(Clone, Copy)]
-enum SourceKind {
-    Bluez,
-    Windows,
 }
 
 fn print_table(report: &DivergenceReport, show_keys: bool) {

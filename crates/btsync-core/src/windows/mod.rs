@@ -1,5 +1,6 @@
 pub mod discovery;
 pub mod hive_parser;
+pub mod software_hive;
 pub mod writer;
 
 pub use discovery::scan;

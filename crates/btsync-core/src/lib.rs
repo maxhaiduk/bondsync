@@ -1,4 +1,5 @@
 pub mod bluez;
+pub mod discovery;
 pub mod divergence;
 pub mod error;
 pub mod model;
