@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.0] — 2026-12-24
+
+First tagged release. Covers cross-OS read and write for Linux (BlueZ) and
+Windows (registry hive), with automatic detection of mounted OS installs on
+Linux, plus an interactive TUI for the full sync flow.
+
 ### Added
 
 - **TUI subcommand (M13).** `bondsync tui [MOUNTS...]` opens a terminal UI
@@ -17,32 +23,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   Inline detail drawer (enter), source picker (s), sync preview (S), results
   modal (enter to apply, any key to dismiss), rescan (r), 80×20 minimum-size
   guard. Per-source scan failures are non-fatal and shown in the status bar.
-
-### Changed
-
-- **Live-root writes allowed while bluetoothd is stopped.** Syncing into the
-  running system's BlueZ store is refused only if a `bluetoothd` process is
-  detected; with the Bluetooth service stopped (`systemctl stop bluetooth`)
-  the write proceeds, since the daemon re-reads the store on its next start.
-  The refusal message now says how to proceed.
-- **Sync apply logic moved into `bondsync-core`.** The write orchestration
-  (live-root refusal, per-device BlueZ writes, grouped Windows hive writes,
-  backups) moved from the CLI into `bondsync_core::sync::apply`. CLI behavior
-  is unchanged.
-
-- **`sync` output on empty plan.** When nothing needs syncing (e.g. all
-  targets already in sync, or `--only` named an in-sync device), `bondsync sync`
-  now prints a single `nothing to sync` line instead of rendering an empty
-  table. Applies to both dry-run and live-run paths.
-
-## [0.1.0] — 2026-12-23
-
-First tagged release. Covers cross-OS read and write for Linux (BlueZ) and
-Windows (registry hive), with automatic detection of mounted OS installs on
-Linux. Replaces the previous `0.0.0` pre-release crate versions.
-
-### Added
-
 - **Linux BlueZ write (M7).** `bondsync sync --from <label> <mounts>...` copies
   pairing keys from a chosen source mount into other BlueZ mounts. Every target
   `info` file is backed up to a timestamped sibling before being replaced.
@@ -71,6 +51,21 @@ Linux. Replaces the previous `0.0.0` pre-release crate versions.
   output; disagreeing ones are listed separately.
 - **Docs.** Added a Bluetooth audio primer (`docs/bluetooth-audio-primer.md`)
   with a worked Win 10 gaming + VoIP example, plus a glossary.
+
+### Changed
+
+- **Live-root writes allowed while bluetoothd is stopped.** Syncing into the
+  running system's BlueZ store is refused only if a `bluetoothd` process is
+  detected; with the Bluetooth service stopped (`systemctl stop bluetooth`)
+  the write proceeds, since the daemon re-reads the store on its next start.
+  The refusal message now says how to proceed.
+- **Sync apply logic moved into `bondsync-core`.** The write orchestration
+  (live-root refusal, per-device BlueZ writes, grouped Windows hive writes,
+  backups) lives in `bondsync_core::sync::apply`, shared by the CLI and TUI.
+- **`sync` output on empty plan.** When nothing needs syncing (e.g. all
+  targets already in sync, or `--only` named an in-sync device), `bondsync sync`
+  prints a single `nothing to sync` line instead of rendering an empty table.
+  Applies to both dry-run and live-run paths.
 
 ### Deferred
 
