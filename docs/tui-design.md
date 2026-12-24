@@ -1,19 +1,18 @@
 # TUI design
 
-A terminal UI as the stable alternative to `bondsync-gui`. The Tauri/webkit
-stack is fragile on this tool's natural turf (root via pkexec, Wayland/NVIDIA,
-NixOS library paths); a TUI removes the entire graphics stack, runs as
-`sudo bondsync tui`, and builds with the system toolchain.
+An interactive terminal UI over the same core as the CLI. Runs as
+`sudo bondsync tui` and builds with the system toolchain — no extra graphics
+stack to maintain.
 
 ## Decisions
 
 - Lives as a `bondsync tui` subcommand in `bondsync-cli` (shared crate, one
-  binary) — not a fourth crate.
-- Same flow as the GUI: scan → pick source → select devices → preview → apply.
+  binary) — not a separate crate.
+- Flow: scan → pick source → select devices → preview → apply.
 - Live-root awareness: a persistent `(live /)` tag next to the source label in
   the status bar and picker, instead of a one-time warning.
-- Same semantic palette as the GUI (yellow = diverged/warn, green = ok,
-  red = absent/fail); must degrade acceptably on 16-color terminals.
+- Semantic palette (yellow = diverged/warn, green = ok, red = absent/fail);
+  must degrade acceptably on 16-color terminals.
 
 ## Main screen
 

@@ -1,6 +1,6 @@
 [workspace]
 resolver = "2"
-members = ["crates/bondsync-core", "crates/bondsync-cli", "crates/bondsync-gui"]
+members = ["crates/bondsync-core", "crates/bondsync-cli"]
 
 [workspace.package]
 edition = "2021"

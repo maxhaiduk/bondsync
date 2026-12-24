@@ -57,21 +57,13 @@ Open question: should Layer 2 skip the current OS's `/`, or include it? Includin
 
 ## v2 — surface + delivery
 
-### M12. GUI
-
-Satisfies the problem statement's "without opening a terminal" criterion. Reuses `bondsync-core` unchanged.
-
-- Candidate: Tauri (web frontend, Rust backend) or egui (pure Rust, native).
-- Minimum surface: scan button, divergence table, per-device "sync" action with source picker, dry-run preview.
-- Should ship as a single binary per OS.
-
 ### M13. Live-USB image
 
-Resolves one of the problem statement's open questions: the "source" OS may be the one currently booted, locking its own filesystem. A live-USB image bundling `bondsync-cli` (or `bondsync-gui`) sidesteps this entirely.
+Resolves one of the problem statement's open questions: the "source" OS may be the one currently booted, locking its own filesystem. A live-USB image bundling `bondsync-cli` sidesteps this entirely.
 
-- Base: minimal Arch / Alpine with GUI + Bluetooth stack.
+- Base: minimal Arch / Alpine with Bluetooth stack.
 - Includes `apfs-fuse` for M10.
-- Autologin, launch GUI on boot.
+- Autologin, launch `bondsync tui` on boot.
 
 ## Ergonomic improvements (slot in opportunistically)
 

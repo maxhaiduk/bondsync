@@ -18,23 +18,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   modal (enter to apply, any key to dismiss), rescan (r), 80×20 minimum-size
   guard. Per-source scan failures are non-fatal and shown in the status bar.
 
-- **GUI sync flow (M12).** `bondsync-gui` can now close divergence, not just
-  report it: a source picker (when more than one OS install is detected),
-  per-device checkboxes in the details drawer, and a Sync button that shows a
-  dry-run preview (device → target, key kinds, planned backup path) before
-  anything is written. Confirming applies the plan via the same core logic as
-  the CLI and reports per-entry results (written + backup path / unchanged /
-  failed).
-
 ### Changed
-
-- **GUI: device-first layout.** The device list is now the main body of the
-  window instead of a collapsed "Details" drawer: diverged devices are grouped
-  on top with pre-checked sync boxes, in-sync and single-OS devices sit dimmed
-  below, and the Sync button shows a live selection count. Clicking a row
-  expands per-OS detail (key kinds with a truncated hex prefix, modified time,
-  newest copy). This also fixes the Sync button staying disabled until the
-  drawer was opened.
 
 - **Live-root writes allowed while bluetoothd is stopped.** Syncing into the
   running system's BlueZ store is refused only if a `bluetoothd` process is
@@ -43,8 +27,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   The refusal message now says how to proceed.
 - **Sync apply logic moved into `bondsync-core`.** The write orchestration
   (live-root refusal, per-device BlueZ writes, grouped Windows hive writes,
-  backups) moved from the CLI into `bondsync_core::sync::apply`, so the CLI and
-  GUI share one implementation. CLI behavior is unchanged.
+  backups) moved from the CLI into `bondsync_core::sync::apply`. CLI behavior
+  is unchanged.
 
 - **`sync` output on empty plan.** When nothing needs syncing (e.g. all
   targets already in sync, or `--only` named an in-sync device), `bondsync sync`

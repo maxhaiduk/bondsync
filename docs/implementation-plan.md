@@ -5,7 +5,7 @@ Companion to [problem-statement.md](problem-statement.md). Captures the v0 scope
 ## v0 scope
 
 - **Read-only**, Linux BlueZ only.
-- **CLI frontend**, but architecture must keep a future GUI as a drop-in renderer over the same core library.
+- **CLI frontend**, with `bondsync-core` kept as a pure library so alternate renderers (e.g. the TUI subcommand) sit on top unchanged.
 - Target: given two or more mounted Linux partitions, detect and surface Bluetooth pairing-key divergence per adapter/device.
 - Explicitly out of v0: any write path, Windows registry, macOS plist, live/online sync.
 
@@ -40,7 +40,7 @@ fixtures/
 tests/                        ← integration tests against fixtures
 ```
 
-Separation rule: `bondsync-core` returns plain data structures. All formatting lives in `bondsync-cli`. A future GUI crate reuses `bondsync-core` unchanged.
+Separation rule: `bondsync-core` returns plain data structures. All formatting lives in `bondsync-cli`. Alternate renderers reuse `bondsync-core` unchanged.
 
 ## Core types
 
