@@ -1,4 +1,4 @@
-.PHONY: all build run check test fmt fmt-check clippy clean
+.PHONY: all build run tui check test fmt fmt-check clippy clean
 
 all: check test
 
@@ -7,6 +7,9 @@ build:
 
 run:
 	cargo run -p bondsync-cli -- $(ARGS)
+
+tui:
+	cargo run -p bondsync-cli -- tui $(ARGS)
 
 check:
 	cargo check --all-targets
