@@ -9,9 +9,6 @@ connecting there until you re-pair again. `bondsync` reads the pairing stores
 from mounted-but-offline OS installs, surfaces where they diverge, and copies
 keys between them — with a backup before every write.
 
-See [`docs/problem-statement.md`](docs/problem-statement.md) for the full
-motivation and [`docs/roadmap.md`](docs/roadmap.md) for scope.
-
 ## Status
 
 **v0.1 — Linux + Windows, read + write.**
@@ -47,7 +44,7 @@ bondsync scan
 Explicit mounts, with optional labels:
 
 ```sh
-bondsync scan /mnt/arch /mnt/win=Windows
+bondsync scan /mnt/arch Windows=/mnt/win
 ```
 
 Options:
@@ -60,7 +57,7 @@ Options:
 Pick one mount as source of truth and push its keys into the others:
 
 ```sh
-bondsync sync --from Windows /mnt/arch /mnt/win=Windows
+bondsync sync --from Windows /mnt/arch Windows=/mnt/win
 ```
 
 Options:
