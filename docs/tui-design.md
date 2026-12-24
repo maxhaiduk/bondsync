@@ -58,19 +58,26 @@ dots abbreviated by OS initial. Checkboxes appear only on diverged devices.
 
 ## Sync preview (`S` — modal over dimmed list)
 
+The modal spans ~90% of the terminal width so the full backup path is
+visible (and copyable from the results modal); each entry takes three lines:
+device/route, key kind, backup path. The timestamp placeholder renders as
+`<ts>`.
+
 ```
-      ┌ Sync preview — nothing written yet ────────────────────┐
-      │ A0:5A:5E:54:AE:9F  MX Master 3    NixOS → Ubuntu       │
-      │   LinkKey            backup: info.bak.20261224-131402  │
-      │ A0:5A:5E:54:AE:9F  MX Master 3    NixOS → Win 10 Home  │
-      │   LinkKey            backup: SYSTEM.bak.20261224-…     │
-      │                                                        │
-      │ Each target is backed up before being overwritten.     │
-      │                       [ y apply ]  [ esc cancel ]      │
-      └────────────────────────────────────────────────────────┘
+┌ Sync preview — nothing written yet ──────────────────────────────────────┐
+│ A0:5A:5E:54:AE:9F  MX Master 3   NixOS → Ubuntu                          │
+│   LinkKey                                                                │
+│   backup: /mnt/ubuntu/var/lib/bluetooth/…/A0:5A:5E:54:AE:9F/info.bak.<ts>│
+│ A0:5A:5E:54:AE:9F  MX Master 3   NixOS → Win 10 Home                     │
+│   LinkKey                                                                │
+│   backup: /mnt/win/Windows/System32/config/SYSTEM.bondsync-bak.<ts>      │
+│                                                                          │
+│ Each target is backed up before being overwritten.                       │
+│                       [ enter apply ]  [ esc cancel ]                    │
+└──────────────────────────────────────────────────────────────────────────┘
 ```
 
-`y` applies, `esc` cancels. Results reuse the same modal with a ✓/=/✕ icon
+`enter` applies, `esc` cancels. Results reuse the same modal with a ✓/=/✕ icon
 per entry (written / unchanged / failed); any key dismisses and triggers a
 rescan.
 
@@ -84,5 +91,79 @@ rescan.
 | s       | open source picker                       |
 | r       | rescan                                   |
 | S       | open sync preview                        |
-| y / esc | confirm / dismiss modal                  |
+| enter / esc | confirm / dismiss modal              |
 | q       | quit                                     |
+
+## Design addendum (UX review)
+
+### Empty and degenerate states
+
+**Zero sources found.** Replace the list area with a centered message; only
+`r` and `q` in the hint bar.
+
+```
+┌ bondsync ─────────────────────────────────┐
+│                                           │
+│   No OS installs found.                   │
+│   Mount your partitions and press r.      │
+│                                           │
+├───────────────────────────────────────────┤
+│ r rescan  q quit                          │
+└───────────────────────────────────────────┘
+```
+
+**Only one source.** List renders normally; the source picker still opens on
+`s` with a note `(need ≥ 2 sources to sync)`; `S` is disabled.
+
+**Zero devices.** Empty list area, status bar reads `all sources empty`,
+`S` disabled.
+
+**All in sync / nothing selected.** Pressing `S` does not open the modal;
+the status bar briefly shows `nothing to sync` / `no devices selected` in
+yellow.
+
+### Error states
+
+**Scan failure for a source** (most commonly permission denied when not
+root): the failing source's error string is shown in red in the status bar
+(`✕ NixOS: permission denied`); successfully scanned sources still render;
+the failed source's presence dot renders as yellow `?`.
+
+**Apply failure per-entry:** the `ApplyOutcome::Failed` error string is shown
+as a full-width red line beneath the entry, aligned with the backup-path
+line. If any entry failed, a red summary precedes the dismiss hint:
+`1 failure — targets unchanged, backups kept`.
+
+### Results modal
+
+Title `Sync results` (vs `Sync preview — nothing written yet`). Icon column
+2 chars: `✓ ` written (green), `= ` unchanged (default color), `✕ ` failed
+(red). Written entries show the actual backup path. Footer:
+`[ any key to dismiss ]`; dismissing triggers a rescan. Apply is synchronous;
+input is ignored until the results render.
+
+### Small terminals
+
+Minimum usable size 80×20. Below that, render a centered
+`terminal too small — need 80×20 (got WxH)` screen until resized (do not
+exit). Truncation priority as width shrinks: device name first (ellipsis at
+20 cols), then backup paths (truncate from the left); MAC addresses and
+presence dots are never truncated.
+
+### Detail drawer
+
+One drawer open at a time; `enter` on another row moves the drawer there.
+The cursor stays on device rows — `j`/`k` skip drawer lines. `enter` on the
+expanded row collapses it.
+
+### Scrolling
+
+Vertical scrollbar on the list pane's right inner edge; cursor always kept
+visible. No horizontal scrolling — truncate instead.
+
+### Orphans
+
+`ComparisonStatus::Orphan` (device seen on exactly one source) gets a third
+group `ONLY ON ONE SOURCE (N)` below the other two: single `●`, other
+sources shown as `–` (never paired, vs `○` missing key), no checkbox. Status
+bar counts them separately: `⚠ 2 diverged, 1 only on one source`.

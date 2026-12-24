@@ -9,6 +9,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **TUI subcommand (M13).** `bondsync tui [MOUNTS...]` opens a terminal UI
+  for the full scan → pick source → select devices → preview → apply flow.
+  Accepts the same `label=path` / bare-path mount args as `scan`, with
+  auto-discovery when none are given. Devices are grouped into NEEDS SYNC /
+  NO ACTION NEEDED / ONLY ON ONE SOURCE; all diverged devices are pre-checked.
+  Inline detail drawer (enter), source picker (s), sync preview (S), results
+  modal (enter to apply, any key to dismiss), rescan (r), 80×20 minimum-size
+  guard. Per-source scan failures are non-fatal and shown in the status bar.
+
 - **GUI sync flow (M12).** `bondsync-gui` can now close divergence, not just
   report it: a source picker (when more than one OS install is detected),
   per-device checkboxes in the details drawer, and a Sync button that shows a

@@ -1,3 +1,5 @@
+mod tui;
+
 use std::collections::BTreeSet;
 use std::path::PathBuf;
 use std::process::ExitCode;
@@ -57,6 +59,12 @@ enum Command {
         #[arg(long)]
         dry_run: bool,
     },
+    /// Interactive terminal UI for scanning and syncing pairing keys
+    Tui {
+        /// Mount points to scan. Each arg is a path, or `label=path` to override the auto-derived label.
+        /// If omitted, bondsync auto-discovers OS installs from /proc/mounts.
+        mounts: Vec<String>,
+    },
 }
 
 #[derive(Copy, Clone, ValueEnum)]
@@ -79,7 +87,29 @@ fn main() -> ExitCode {
             only,
             dry_run,
         } => run_sync(mounts, from, only, dry_run),
+        Command::Tui { mounts } => run_tui(mounts),
     }
+}
+
+fn run_tui(mounts: Vec<String>) -> ExitCode {
+    let parsed: Vec<ParsedMount> = if mounts.is_empty() {
+        match auto_discover() {
+            Ok(v) => v,
+            Err(err) => {
+                eprintln!("{err}");
+                return ExitCode::from(2);
+            }
+        }
+    } else {
+        match mounts.into_iter().map(parse_mount).collect() {
+            Ok(s) => s,
+            Err(err) => {
+                eprintln!("{err}");
+                return ExitCode::from(2);
+            }
+        }
+    };
+    tui::run_tui(parsed)
 }
 
 fn run_scan(mounts: Vec<String>, format: Format, show_keys: bool) -> ExitCode {
