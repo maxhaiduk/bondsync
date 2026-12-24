@@ -9,7 +9,8 @@ run:
 	cargo run -p bondsync-cli -- $(ARGS)
 
 tui:
-	cargo run -p bondsync-cli -- tui $(ARGS)
+	cargo build -p bondsync-cli
+	sudo ./target/debug/bondsync tui $(ARGS)
 
 check:
 	cargo check --all-targets
