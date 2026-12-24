@@ -5,7 +5,7 @@ use std::process::Command;
 // etc/os-release so the Linux label falls back to basename "sample".)
 #[test]
 fn scan_explicit_mode_uses_probe_labels() {
-    let bin = env!("CARGO_BIN_EXE_btsync");
+    let bin = env!("CARGO_BIN_EXE_bondsync");
     let out = Command::new(bin)
         .args([
             "scan",
@@ -13,7 +13,7 @@ fn scan_explicit_mode_uses_probe_labels() {
             "../../fixtures/windows-diverged",
         ])
         .output()
-        .expect("spawn btsync");
+        .expect("spawn bondsync");
     assert!(
         out.status.success(),
         "stderr: {}",
@@ -30,11 +30,11 @@ fn scan_explicit_mode_uses_probe_labels() {
 #[test]
 #[ignore]
 fn scan_discovery_mode_runs() {
-    let bin = env!("CARGO_BIN_EXE_btsync");
+    let bin = env!("CARGO_BIN_EXE_bondsync");
     let out = Command::new(bin)
         .arg("scan")
         .output()
-        .expect("spawn btsync");
+        .expect("spawn bondsync");
     // Either success (something was found) or exit 2 with the actionable
     // message is acceptable; we just assert the shape.
     let stderr = String::from_utf8_lossy(&out.stderr);

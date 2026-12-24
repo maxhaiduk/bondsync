@@ -1,7 +1,7 @@
 use std::path::Path;
 
-use btsync_core::model::{KeyKind, MacAddr};
-use btsync_core::windows::scan;
+use bondsync_core::model::{KeyKind, MacAddr};
+use bondsync_core::windows::scan;
 
 #[test]
 fn scans_fixture_hive() {

@@ -4,15 +4,15 @@ use std::process::ExitCode;
 use std::str::FromStr;
 use std::time::{SystemTime, UNIX_EPOCH};
 
-use btsync_core::bluez;
-use btsync_core::discovery::{self, ProbedSource, SourceKind};
-use btsync_core::divergence::{
+use bondsync_core::bluez;
+use bondsync_core::discovery::{self, ProbedSource, SourceKind};
+use bondsync_core::divergence::{
     compare, ComparisonStatus, DeviceComparison, DeviceSnapshot, DivergenceReport, SourceView,
 };
-use btsync_core::model::{keys_compatible, Adapter, KeyExtras, KeyKind, MacAddr, PairingKey};
-use btsync_core::source::{BluezSource, KeyStoreSource, WindowsSource};
-use btsync_core::sync::{apply, build_plan, ApplyOutcome, DevicePlan, Mount, PlanInputs, SyncPlan};
-use btsync_core::windows;
+use bondsync_core::model::{keys_compatible, Adapter, KeyExtras, KeyKind, MacAddr, PairingKey};
+use bondsync_core::source::{BluezSource, KeyStoreSource, WindowsSource};
+use bondsync_core::sync::{apply, build_plan, ApplyOutcome, DevicePlan, Mount, PlanInputs, SyncPlan};
+use bondsync_core::windows;
 use clap::{Parser, Subcommand, ValueEnum};
 use comfy_table::presets::UTF8_FULL;
 use comfy_table::Table;
@@ -20,7 +20,7 @@ use serde::Serialize;
 
 #[derive(Parser)]
 #[command(
-    name = "btsync",
+    name = "bondsync",
     about = "Bluetooth pairing key cross-OS sync",
     version
 )]
@@ -34,7 +34,7 @@ enum Command {
     /// Scan one or more mounted partitions and show key divergence
     Scan {
         /// Mount points to scan. Each arg is a path, or `label=path` to override the auto-derived label.
-        /// If omitted, btsync auto-discovers OS installs from /proc/mounts.
+        /// If omitted, bondsync auto-discovers OS installs from /proc/mounts.
         mounts: Vec<String>,
         #[arg(long, value_enum, default_value_t = Format::Table)]
         format: Format,
@@ -176,7 +176,7 @@ fn auto_discover() -> Result<Vec<ParsedMount>, String> {
     if probed.is_empty() {
         return Err(
             "no OS installs found in /proc/mounts; pass mounts explicitly \
-                    (e.g. btsync scan /path/to/linux /path/to/windows)"
+                    (e.g. bondsync scan /path/to/linux /path/to/windows)"
                 .to_string(),
         );
     }
@@ -185,7 +185,7 @@ fn auto_discover() -> Result<Vec<ParsedMount>, String> {
     for (_, root) in &probed {
         if root == &PathBuf::from("/") {
             eprintln!(
-                "note: scanning the live system at /; its keys may be modified while btsync runs"
+                "note: scanning the live system at /; its keys may be modified while bondsync runs"
             );
             break;
         }
@@ -652,7 +652,7 @@ fn planned_backup_path(
         }
         SourceKind::Windows => {
             let hive = windows::system_hive_path(&mount.root);
-            hive.with_file_name("SYSTEM.btsync-bak.<timestamp>Z")
+            hive.with_file_name("SYSTEM.bondsync-bak.<timestamp>Z")
                 .display()
                 .to_string()
         }

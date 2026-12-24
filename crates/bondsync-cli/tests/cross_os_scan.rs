@@ -2,7 +2,7 @@ use std::process::Command;
 
 #[test]
 fn scan_reports_divergence_between_bluez_and_windows_fixtures() {
-    let bin = env!("CARGO_BIN_EXE_btsync");
+    let bin = env!("CARGO_BIN_EXE_bondsync");
     let out = Command::new(bin)
         .args([
             "scan",
@@ -10,7 +10,7 @@ fn scan_reports_divergence_between_bluez_and_windows_fixtures() {
             "../../fixtures/windows-diverged",
         ])
         .output()
-        .expect("spawn btsync");
+        .expect("spawn bondsync");
     assert!(
         out.status.success(),
         "stderr: {}",

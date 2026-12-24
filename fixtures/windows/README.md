@@ -7,10 +7,10 @@
 
 To regenerate both this fixture and `../windows-diverged/`:
 
-    cargo run -p btsync-core --example gen_windows_fixtures
+    cargo run -p bondsync-core --example gen_windows_fixtures
 
 The generator lives at
-`crates/btsync-core/examples/gen_windows_fixtures.rs`.
+`crates/bondsync-core/examples/gen_windows_fixtures.rs`.
 
 Device/adapter MACs and key material mirror `fixtures/sample/` so divergence
 tests compare like with like. The classic link key in `windows-diverged/`

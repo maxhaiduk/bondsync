@@ -11,7 +11,7 @@ The goal of v1 is to deliver on the problem statement's primary promise: close d
 The first real sync path. Reuses the existing [[source]] abstraction. Requirements lifted from the problem statement's "Goal" and "Success criteria":
 
 - **Backup before write.** Every target device's `info` file is copied to a timestamped sibling before being replaced.
-- **Dry-run flag.** `btsync sync --dry-run` prints the diff that would be applied, writes nothing.
+- **Dry-run flag.** `bondsync sync --dry-run` prints the diff that would be applied, writes nothing.
 - **Explicit source-of-truth.** `--from <label>` is required. An mtime-based `--newest` was considered and rejected: writing the target updates its info-file mtime, so a post-sync `--newest` would misidentify the just-written target as newest. Revisit once sync preserves source mtime on the written file (or records authorship separately).
 - **Service ceremony.** BlueZ caches state in `bluetoothd`; writing while it runs is unsafe. On an offline mount this is moot, but if sync ever targets the live OS, stop/start `bluetooth.service` around the write.
 - **Permission handling.** `/var/lib/bluetooth/` is `0700 root:root`. Tool must either run as root or surface a clear error.
@@ -39,7 +39,7 @@ The design, when it happens: `com.apple.Bluetooth.plist` via the `plist` crate. 
 
 ### M11. OS autodetection — Layers 1+2 shipped (`786e1c9`); Layer 2.5 deferred
 
-`btsync scan` with no arguments should Just Work: find every mounted OS install on the machine and scan them all. Plugs into the [[source]] trait — each adapter gains a `probe(mount) -> Option<Self>` method, and discovery iterates mounts × probes.
+`bondsync scan` with no arguments should Just Work: find every mounted OS install on the machine and scan them all. Plugs into the [[source]] trait — each adapter gains a `probe(mount) -> Option<Self>` method, and discovery iterates mounts × probes.
 
 Three layers, in order of risk and value:
 
@@ -49,7 +49,7 @@ Three layers, in order of risk and value:
   - macOS: `<mount>/System/Library/CoreServices/SystemVersion.plist` present.
   - Fallback: current `file_name()` logic.
 - **Layer 2 — discover mounted candidates.** With no args, read `/proc/mounts` (Linux) or equivalent, filter to filesystem types that could host an OS (ext4, btrfs, xfs, ntfs, hfsplus, apfs), probe each. Scan the ones that identify. Edge cases to handle: bind mounts, btrfs subvolumes, live USB as `/`, LUKS-locked partitions, nested mounts.
-- **Layer 2.5 — mount on demand via udisks2 (optional extension).** `btsync scan --mount-all` calls udisks2 over D-Bus to mount any unmounted, OS-looking partition (polkit prompts the user for auth). Scans, then optionally unmounts on exit. Deps: `zbus` or `dbus`. Safer than Layer 3 because udisks2 handles drivers, LUKS, and permissions.
+- **Layer 2.5 — mount on demand via udisks2 (optional extension).** `bondsync scan --mount-all` calls udisks2 over D-Bus to mount any unmounted, OS-looking partition (polkit prompts the user for auth). Scans, then optionally unmounts on exit. Deps: `zbus` or `dbus`. Safer than Layer 3 because udisks2 handles drivers, LUKS, and permissions.
 
 **Layer 3 (direct mounting by the tool) is explicitly rejected.** Running `lsblk` + `mount` ourselves requires root, risks corrupting partitions with buggy filesystem drivers, and offers no real benefit over Layer 2.5. Users who actually need unmounted access boot the live-USB image (M13) instead.
 
@@ -59,7 +59,7 @@ Open question: should Layer 2 skip the current OS's `/`, or include it? Includin
 
 ### M12. GUI
 
-Satisfies the problem statement's "without opening a terminal" criterion. Reuses `btsync-core` unchanged.
+Satisfies the problem statement's "without opening a terminal" criterion. Reuses `bondsync-core` unchanged.
 
 - Candidate: Tauri (web frontend, Rust backend) or egui (pure Rust, native).
 - Minimum surface: scan button, divergence table, per-device "sync" action with source picker, dry-run preview.
@@ -67,7 +67,7 @@ Satisfies the problem statement's "without opening a terminal" criterion. Reuses
 
 ### M13. Live-USB image
 
-Resolves one of the problem statement's open questions: the "source" OS may be the one currently booted, locking its own filesystem. A live-USB image bundling `btsync-cli` (or `btsync-gui`) sidesteps this entirely.
+Resolves one of the problem statement's open questions: the "source" OS may be the one currently booted, locking its own filesystem. A live-USB image bundling `bondsync-cli` (or `bondsync-gui`) sidesteps this entirely.
 
 - Base: minimal Arch / Alpine with GUI + Bluetooth stack.
 - Includes `apfs-fuse` for M10.

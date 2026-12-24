@@ -4,12 +4,12 @@ use std::path::PathBuf;
 use std::str::FromStr;
 use std::time::SystemTime;
 
-use btsync_core::discovery::{disambiguate_labels, discover_mounts, probe, ProbedSource, SourceKind};
-use btsync_core::divergence::{compare, ComparisonStatus, DeviceSnapshot, SourceView};
-use btsync_core::model::{Adapter, MacAddr};
-use btsync_core::source::{BluezSource, KeyStoreSource, WindowsSource};
-use btsync_core::sync::{apply, build_plan, ApplyOutcome, Mount, PlanInputs};
-use btsync_core::{bluez, windows};
+use bondsync_core::discovery::{disambiguate_labels, discover_mounts, probe, ProbedSource, SourceKind};
+use bondsync_core::divergence::{compare, ComparisonStatus, DeviceSnapshot, SourceView};
+use bondsync_core::model::{Adapter, MacAddr};
+use bondsync_core::source::{BluezSource, KeyStoreSource, WindowsSource};
+use bondsync_core::sync::{apply, build_plan, ApplyOutcome, Mount, PlanInputs};
+use bondsync_core::{bluez, windows};
 use serde::Serialize;
 
 #[derive(Serialize, Clone)]
@@ -236,7 +236,7 @@ fn build_plan_for(
     loaded: &LoadedSources,
     source: &str,
     only_macs: &[MacAddr],
-) -> Result<(btsync_core::sync::SyncPlan, Vec<String>), String> {
+) -> Result<(bondsync_core::sync::SyncPlan, Vec<String>), String> {
     let views: Vec<SourceView<'_>> = loaded
         .adapters_by_label
         .iter()
@@ -260,7 +260,7 @@ fn build_plan_for(
     Ok((plan, warnings.into_iter().map(|w| w.message).collect()))
 }
 
-fn key_kinds(entry: &btsync_core::sync::DevicePlan) -> String {
+fn key_kinds(entry: &bondsync_core::sync::DevicePlan) -> String {
     let mut seen = std::collections::BTreeSet::new();
     let mut names: Vec<String> = Vec::new();
     for k in &entry.keys {
@@ -271,7 +271,7 @@ fn key_kinds(entry: &btsync_core::sync::DevicePlan) -> String {
     names.join(", ")
 }
 
-fn planned_backup(mounts: &[Mount], entry: &btsync_core::sync::DevicePlan) -> String {
+fn planned_backup(mounts: &[Mount], entry: &bondsync_core::sync::DevicePlan) -> String {
     let Some(mount) = mounts.iter().find(|m| m.label == entry.target) else {
         return String::new();
     };
@@ -281,7 +281,7 @@ fn planned_backup(mounts: &[Mount], entry: &btsync_core::sync::DevicePlan) -> St
             .display()
             .to_string(),
         SourceKind::Windows => windows::system_hive_path(&mount.root)
-            .with_file_name("SYSTEM.btsync-bak.<timestamp>Z")
+            .with_file_name("SYSTEM.bondsync-bak.<timestamp>Z")
             .display()
             .to_string(),
     }

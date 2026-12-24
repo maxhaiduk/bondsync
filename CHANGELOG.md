@@ -9,7 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
-- **GUI sync flow (M12).** `btsync-gui` can now close divergence, not just
+- **GUI sync flow (M12).** `bondsync-gui` can now close divergence, not just
   report it: a source picker (when more than one OS install is detected),
   per-device checkboxes in the details drawer, and a Sync button that shows a
   dry-run preview (device → target, key kinds, planned backup path) before
@@ -32,13 +32,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   detected; with the Bluetooth service stopped (`systemctl stop bluetooth`)
   the write proceeds, since the daemon re-reads the store on its next start.
   The refusal message now says how to proceed.
-- **Sync apply logic moved into `btsync-core`.** The write orchestration
+- **Sync apply logic moved into `bondsync-core`.** The write orchestration
   (live-root refusal, per-device BlueZ writes, grouped Windows hive writes,
-  backups) moved from the CLI into `btsync_core::sync::apply`, so the CLI and
+  backups) moved from the CLI into `bondsync_core::sync::apply`, so the CLI and
   GUI share one implementation. CLI behavior is unchanged.
 
 - **`sync` output on empty plan.** When nothing needs syncing (e.g. all
-  targets already in sync, or `--only` named an in-sync device), `btsync sync`
+  targets already in sync, or `--only` named an in-sync device), `bondsync sync`
   now prints a single `nothing to sync` line instead of rendering an empty
   table. Applies to both dry-run and live-run paths.
 
@@ -50,24 +50,24 @@ Linux. Replaces the previous `0.0.0` pre-release crate versions.
 
 ### Added
 
-- **Linux BlueZ write (M7).** `btsync sync --from <label> <mounts>...` copies
+- **Linux BlueZ write (M7).** `bondsync sync --from <label> <mounts>...` copies
   pairing keys from a chosen source mount into other BlueZ mounts. Every target
   `info` file is backed up to a timestamped sibling before being replaced.
   `--dry-run` prints the plan without writing; `--only <mac>` restricts the
   operation to specific devices; idempotent on in-sync devices.
-- **Windows SYSTEM hive read (M8).** `btsync scan` now reads
+- **Windows SYSTEM hive read (M8).** `bondsync scan` now reads
   `ControlSet001\Services\BTHPORT\Parameters\Keys\<adapter>\<device>` from an
   offline Windows SYSTEM hive via `regf-rs`. Divergence detection works
   Linux ↔ Windows. Dirty hives (hibernation / fast startup) are detected via
   base-block sequence-number mismatch and refused with an actionable error —
   patching transaction logs is out of scope.
-- **Windows registry write (M9).** `btsync sync` writes into the Windows SYSTEM
+- **Windows registry write (M9).** `bondsync sync` writes into the Windows SYSTEM
   hive. Backup-before-write copies the entire hive to a timestamped sibling.
 - **OS autodetection, Layers 1 + 2 (M11).**
-  - Layer 1: when a mount is supplied explicitly, btsync probes it to produce a
+  - Layer 1: when a mount is supplied explicitly, bondsync probes it to produce a
     friendly label (Linux `PRETTY_NAME` from `/etc/os-release`, Windows via
     presence of the SYSTEM hive) instead of the raw path.
-  - Layer 2: with no positional arguments, `btsync scan` reads `/proc/mounts`,
+  - Layer 2: with no positional arguments, `bondsync scan` reads `/proc/mounts`,
     filters to OS-capable filesystem types, probes each, and scans the ones
     that identify.
 - **`label=path` CLI syntax.** Each positional argument to `scan` / `sync`

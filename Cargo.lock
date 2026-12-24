@@ -190,6 +190,39 @@ dependencies = [
 ]
 
 [[package]]
+name = "bondsync-cli"
+version = "0.1.0"
+dependencies = [
+ "bondsync-core",
+ "clap",
+ "comfy-table",
+ "serde",
+ "serde_json",
+ "tempfile",
+]
+
+[[package]]
+name = "bondsync-core"
+version = "0.1.0"
+dependencies = [
+ "regf-rs",
+ "rust-ini",
+ "tempfile",
+ "thiserror 2.0.21",
+]
+
+[[package]]
+name = "bondsync-gui"
+version = "0.1.0"
+dependencies = [
+ "bondsync-core",
+ "serde",
+ "serde_json",
+ "tauri",
+ "tauri-build",
+]
+
+[[package]]
 name = "brotli"
 version = "9.1.6"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -208,39 +241,6 @@ checksum = "968e28b51837a735d00f25c8d10cca6ab376cec4813a65bb8eab1bbce97502c2"
 dependencies = [
  "alloc-no-stdlib",
  "alloc-stdlib",
-]
-
-[[package]]
-name = "btsync-cli"
-version = "0.1.0"
-dependencies = [
- "btsync-core",
- "clap",
- "comfy-table",
- "serde",
- "serde_json",
- "tempfile",
-]
-
-[[package]]
-name = "btsync-core"
-version = "0.1.0"
-dependencies = [
- "regf-rs",
- "rust-ini",
- "tempfile",
- "thiserror 2.0.21",
-]
-
-[[package]]
-name = "btsync-gui"
-version = "0.1.0"
-dependencies = [
- "btsync-core",
- "serde",
- "serde_json",
- "tauri",
- "tauri-build",
 ]
 
 [[package]]

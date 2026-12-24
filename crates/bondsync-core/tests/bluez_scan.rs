@@ -1,7 +1,7 @@
 use std::path::Path;
 
-use btsync_core::bluez::scan;
-use btsync_core::model::{KeyKind, MacAddr};
+use bondsync_core::bluez::scan;
+use bondsync_core::model::{KeyKind, MacAddr};
 
 #[test]
 fn scans_fixture_tree() {

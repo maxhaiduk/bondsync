@@ -2,7 +2,7 @@
 //!
 //! Run from the workspace root:
 //!
-//!     cargo run -p btsync-core --example gen_windows_fixtures
+//!     cargo run -p bondsync-core --example gen_windows_fixtures
 //!
 //! Writes two hives, differing only in the classic-BT link key, so the
 //! divergence test can compare them against the BlueZ fixtures.

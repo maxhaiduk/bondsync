@@ -21,7 +21,7 @@ Cargo workspace at repo root:
 ```
 Cargo.toml                    ← workspace
 crates/
-  btsync-core/                ← pure library, no stdout I/O
+  bondsync-core/                ← pure library, no stdout I/O
     src/
       lib.rs
       model.rs                ← MacAddr, Adapter, Device, PairingKey, KeyKind
@@ -32,7 +32,7 @@ crates/
         info_parser.rs        ← parse the INI `info` file
       divergence.rs           ← compare N stores → DivergenceReport
       error.rs                ← thiserror
-  btsync-cli/                 ← thin bin
+  bondsync-cli/                 ← thin bin
     src/main.rs               ← clap + comfy-table
 fixtures/
   nixos/var/lib/bluetooth/... ← anonymized real captures
@@ -40,7 +40,7 @@ fixtures/
 tests/                        ← integration tests against fixtures
 ```
 
-Separation rule: `btsync-core` returns plain data structures. All formatting lives in `btsync-cli`. A future GUI crate reuses `btsync-core` unchanged.
+Separation rule: `bondsync-core` returns plain data structures. All formatting lives in `bondsync-cli`. A future GUI crate reuses `bondsync-core` unchanged.
 
 ## Core types
 
@@ -98,7 +98,7 @@ Given N labeled sources, build a map `(adapter_mac, device_mac) → Vec<(source_
 ## CLI shape (v0)
 
 ```
-btsync scan <mount1> [<mount2> ...] [--format=table|json]
+bondsync scan <mount1> [<mount2> ...] [--format=table|json]
 ```
 
 `<mountN>` is the root of a mounted partition (e.g. `/mnt/nixos`, `/mnt/ubuntu`); the tool appends `/var/lib/bluetooth/` internally.
@@ -113,11 +113,11 @@ btsync scan <mount1> [<mount2> ...] [--format=table|json]
 
 ## Milestone order
 
-1. Workspace skeleton + `btsync-core` with `model.rs` and `error.rs`. Compiles, no logic.
+1. Workspace skeleton + `bondsync-core` with `model.rs` and `error.rs`. Compiles, no logic.
 2. `info_parser.rs` + unit tests against hand-written fixture strings.
 3. `discovery.rs` + `bluez::scan` + integration test against one anonymized fixture tree.
 4. `divergence.rs` + tests with two fixture trees that diverge.
-5. `btsync-cli` with `scan` subcommand and table output.
+5. `bondsync-cli` with `scan` subcommand and table output.
 6. Workflow for validating the parser against real data — see below. (Original plan — committing anonymized real captures — was dropped: the committed value over synthetic fixtures is small, and anonymization mistakes are permanent on a public repo.)
 
 ## Validating against real data

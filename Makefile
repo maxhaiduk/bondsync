@@ -6,7 +6,7 @@ build:
 	cargo build
 
 run:
-	cargo run -p btsync-cli -- $(ARGS)
+	cargo run -p bondsync-cli -- $(ARGS)
 
 check:
 	cargo check --all-targets

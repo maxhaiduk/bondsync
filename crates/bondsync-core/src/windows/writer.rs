@@ -23,7 +23,7 @@ pub fn backup_suffix(now: SystemTime) -> String {
         .map(|d| d.as_secs())
         .unwrap_or(0);
     let (year, month, day, hour, minute, second) = civil_from_epoch(secs);
-    format!("SYSTEM.btsync-bak.{year:04}{month:02}{day:02}T{hour:02}{minute:02}{second:02}Z")
+    format!("SYSTEM.bondsync-bak.{year:04}{month:02}{day:02}T{hour:02}{minute:02}{second:02}Z")
 }
 
 pub fn backup_path_for(root: &Path, now: SystemTime) -> PathBuf {
@@ -74,7 +74,7 @@ pub fn write_devices(
     }
 
     let new_bytes = hive.to_bytes();
-    let tmp_path = hive_path.with_file_name("SYSTEM.btsync-tmp");
+    let tmp_path = hive_path.with_file_name("SYSTEM.bondsync-tmp");
     fs::write(&tmp_path, &new_bytes).map_err(|source| map_write_err(&tmp_path, source))?;
     fs::rename(&tmp_path, &hive_path).map_err(|source| map_write_err(&hive_path, source))?;
 
@@ -447,7 +447,7 @@ mod tests {
         for f in fs::read_dir(&config_dir).unwrap() {
             let name = f.unwrap().file_name().to_string_lossy().into_owned();
             assert!(
-                !name.starts_with("SYSTEM.btsync-bak."),
+                !name.starts_with("SYSTEM.bondsync-bak."),
                 "backup leaked: {name}"
             );
         }
@@ -476,7 +476,7 @@ mod tests {
         let mut backups = 0;
         for f in fs::read_dir(&config_dir).unwrap() {
             let name = f.unwrap().file_name().to_string_lossy().into_owned();
-            if name.starts_with("SYSTEM.btsync-bak.") {
+            if name.starts_with("SYSTEM.bondsync-bak.") {
                 backups += 1;
             }
         }
@@ -569,7 +569,7 @@ mod tests {
     #[test]
     fn backup_suffix_is_sortable_utc() {
         let t = UNIX_EPOCH + Duration::from_secs(1_700_000_000);
-        assert_eq!(backup_suffix(t), "SYSTEM.btsync-bak.20231114T221320Z");
+        assert_eq!(backup_suffix(t), "SYSTEM.bondsync-bak.20231114T221320Z");
     }
 
     // Reference check: parse_bthport is the inverse of our write path.

@@ -1,8 +1,8 @@
 use std::path::PathBuf;
 
-use btsync_core::divergence::{compare, ComparisonStatus, SourceView};
-use btsync_core::model::MacAddr;
-use btsync_core::source::{BluezSource, KeyStoreSource};
+use bondsync_core::divergence::{compare, ComparisonStatus, SourceView};
+use bondsync_core::model::MacAddr;
+use bondsync_core::source::{BluezSource, KeyStoreSource};
 
 #[test]
 fn compares_sample_against_diverged_fixtures() {

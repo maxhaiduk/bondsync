@@ -1,11 +1,11 @@
-# btsync
+# bondsync
 
 Cross-OS Bluetooth pairing-key sync for multi-boot laptops.
 
 Bluetooth peripherals store a single pairing key per host MAC. If you pair a
 device under Linux and then re-pair it under Windows (or Windows's Swift Pair
 does it for you), the other OS silently diverges and the peripheral stops
-connecting there until you re-pair again. `btsync` reads the pairing stores
+connecting there until you re-pair again. `bondsync` reads the pairing stores
 from mounted-but-offline OS installs, surfaces where they diverge, and copies
 keys between them — with a backup before every write.
 
@@ -30,24 +30,24 @@ Requires Rust 1.91+.
 
 ```sh
 cargo build --release
-# binary ends up at target/release/btsync
+# binary ends up at target/release/bondsync
 ```
 
 ## Usage
 
 ### Scan mounted OS installs
 
-With no arguments, `btsync scan` auto-discovers mounted OS installs from
+With no arguments, `bondsync scan` auto-discovers mounted OS installs from
 `/proc/mounts` and reports per-device divergence:
 
 ```sh
-btsync scan
+bondsync scan
 ```
 
 Explicit mounts, with optional labels:
 
 ```sh
-btsync scan /mnt/arch /mnt/win=Windows
+bondsync scan /mnt/arch /mnt/win=Windows
 ```
 
 Options:
@@ -60,7 +60,7 @@ Options:
 Pick one mount as source of truth and push its keys into the others:
 
 ```sh
-btsync sync --from Windows /mnt/arch /mnt/win=Windows
+bondsync sync --from Windows /mnt/arch /mnt/win=Windows
 ```
 
 Options:
@@ -78,7 +78,7 @@ being overwritten.
 - `/var/lib/bluetooth/` is `0700 root:root`; run as root when the target is a
   BlueZ store.
 - Writing to a BlueZ store belonging to a *running* system is not supported —
-  `btsync` targets cold/offline stores.
+  `bondsync` targets cold/offline stores.
 
 ## License
 

@@ -11,7 +11,7 @@ Every modern Bluetooth adapter speaks two incompatible radio protocols on the sa
 - **Bluetooth Classic** (also called **BR/EDR** — Basic Rate / Enhanced Data Rate). Legacy. Used by headphones, speakers, car kits, keyboards, mice. Higher throughput, more battery.
 - **Bluetooth Low Energy (BLE / LE)**. Introduced in 4.0 (2010). Used by fitness trackers, beacons, modern keyboards, companion-app channels on headphones.
 
-A single device can advertise *both* — your Soundcore headphones expose a Classic MAC for audio and a BLE MAC for the companion app / battery indicator / firmware updates. To the OS they look like two separate paired devices. btsync's scan sees both, and both need their own pairing keys to be synced.
+A single device can advertise *both* — your Soundcore headphones expose a Classic MAC for audio and a BLE MAC for the companion app / battery indicator / firmware updates. To the OS they look like two separate paired devices. bondsync's scan sees both, and both need their own pairing keys to be synced.
 
 Each radio has its own pairing primitive:
 - Classic pairing produces a **LinkKey** (16 bytes).
@@ -46,7 +46,7 @@ When the mic-using app closes, the OS *usually* switches back to A2DP, but not a
 
 ### AVRCP — Audio/Video Remote Control Profile
 
-Sibling to A2DP. Carries the play/pause/next/volume keys between headset and host. Not relevant to btsync (no pairing key of its own) but worth knowing it exists — this is why your headphones' track-skip buttons work.
+Sibling to A2DP. Carries the play/pause/next/volume keys between headset and host. Not relevant to bondsync (no pairing key of its own) but worth knowing it exists — this is why your headphones' track-skip buttons work.
 
 ## OS-level consequences
 
@@ -87,18 +87,18 @@ Windows 11 23H2 added native LE Audio support with a feature Microsoft calls **"
 
 **Soundcore Life Q35 does not support LE Audio**, so none of this applies to it — you're stuck with Classic A2DP/HFP. Newer Soundcore models (Space One, Space Q45 Pro) and competitors (Sony WF-1000XM5, JBL Tour One M2, Sennheiser Accentum Plus) do support LE Audio.
 
-## Pairing-key angle (what btsync actually syncs)
+## Pairing-key angle (what bondsync actually syncs)
 
-Everything above is about audio *routing*. btsync syncs the *pairing* — the keys that let the headset trust the host at all. Two different concerns:
+Everything above is about audio *routing*. bondsync syncs the *pairing* — the keys that let the headset trust the host at all. Two different concerns:
 
-| Concern                         | Managed by                        | btsync's role                        |
+| Concern                         | Managed by                        | bondsync's role                        |
 |---------------------------------|-----------------------------------|--------------------------------------|
 | Pairing / bonding keys          | OS key store (BlueZ / registry / plist) | Primary focus — scan + sync |
 | Active profile (A2DP vs HFP)    | OS audio router (at runtime)      | Not involved                         |
 | Codec choice (SBC / aptX / LC3) | Both ends negotiate at connect    | Not involved                         |
 | Default playback device         | OS user setting                   | Not involved                         |
 
-After a successful sync, the headset connects without re-pairing on every OS. What happens *after* the handshake — which profile is active, which codec was picked, which app got routed where — is entirely downstream of btsync.
+After a successful sync, the headset connects without re-pairing on every OS. What happens *after* the handshake — which profile is active, which codec was picked, which app got routed where — is entirely downstream of bondsync.
 
 ## Mitigations for the mutual-exclusion trap (without new hardware)
 

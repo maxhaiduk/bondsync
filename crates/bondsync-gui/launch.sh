@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Launch btsync-gui under pkexec so it runs as root (needed to read
+# Launch bondsync-gui under pkexec so it runs as root (needed to read
 # /var/lib/bluetooth, which is 0700 root:root). Env vars are preserved
 # explicitly because pkexec, like sudo, scrubs the environment.
 
@@ -8,12 +8,12 @@ set -euo pipefail
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 REPO_ROOT="$(cd "$SCRIPT_DIR/../.." && pwd)"
 
-BIN="$REPO_ROOT/target/debug/btsync-gui"
+BIN="$REPO_ROOT/target/debug/bondsync-gui"
 if [[ ! -x "$BIN" ]]; then
-  BIN="$REPO_ROOT/target/release/btsync-gui"
+  BIN="$REPO_ROOT/target/release/bondsync-gui"
 fi
 if [[ ! -x "$BIN" ]]; then
-  echo "error: btsync-gui binary not found. Build first: cargo build -p btsync-gui" >&2
+  echo "error: bondsync-gui binary not found. Build first: cargo build -p bondsync-gui" >&2
   exit 1
 fi
 

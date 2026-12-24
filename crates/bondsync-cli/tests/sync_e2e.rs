@@ -19,8 +19,8 @@ fn copy_tree(from: &Path, to: &Path) {
     }
 }
 
-fn btsync() -> &'static str {
-    env!("CARGO_BIN_EXE_btsync")
+fn bondsync() -> &'static str {
+    env!("CARGO_BIN_EXE_bondsync")
 }
 
 fn count_info_files(root: &Path) -> usize {
@@ -79,7 +79,7 @@ fn sync_dry_run_names_diverged_devices_and_writes_nothing() {
     )
     .unwrap();
 
-    let out = Command::new(btsync())
+    let out = Command::new(bondsync())
         .args([
             "sync",
             "--from",
@@ -89,7 +89,7 @@ fn sync_dry_run_names_diverged_devices_and_writes_nothing() {
         ])
         .arg(format!("diverged={}", diverged.display()))
         .output()
-        .expect("spawn btsync");
+        .expect("spawn bondsync");
     assert!(
         out.status.success(),
         "stderr: {}",
@@ -121,11 +121,11 @@ fn sync_writes_and_is_idempotent() {
     copy_tree(Path::new("../../fixtures/diverged"), &diverged);
 
     // First sync: writes.
-    let out = Command::new(btsync())
+    let out = Command::new(bondsync())
         .args(["sync", "--from", "sample", "sample=../../fixtures/sample"])
         .arg(format!("diverged={}", diverged.display()))
         .output()
-        .expect("spawn btsync");
+        .expect("spawn bondsync");
     assert!(
         out.status.success(),
         "stderr: {}",
@@ -155,11 +155,11 @@ fn sync_writes_and_is_idempotent() {
     assert!(backups_after_first >= 1);
 
     // Scan confirms no divergence remains.
-    let out = Command::new(btsync())
+    let out = Command::new(bondsync())
         .args(["scan", "sample=../../fixtures/sample"])
         .arg(format!("diverged={}", diverged.display()))
         .output()
-        .expect("spawn btsync");
+        .expect("spawn bondsync");
     assert!(out.status.success());
     let scan_out = String::from_utf8_lossy(&out.stdout);
     assert!(
@@ -168,11 +168,11 @@ fn sync_writes_and_is_idempotent() {
     );
 
     // Second sync: plan is empty, no new backups.
-    let out = Command::new(btsync())
+    let out = Command::new(bondsync())
         .args(["sync", "--from", "sample", "sample=../../fixtures/sample"])
         .arg(format!("diverged={}", diverged.display()))
         .output()
-        .expect("spawn btsync");
+        .expect("spawn bondsync");
     assert!(
         out.status.success(),
         "stderr: {}",
@@ -187,13 +187,13 @@ fn sync_writes_and_is_idempotent() {
     assert!(count_info_files(&diverged) >= 2);
 }
 
-// is_live_root canonicalization is unit-tested in btsync-core::bluez::writer.
+// is_live_root canonicalization is unit-tested in bondsync-core::bluez::writer.
 // This CLI-level smoke test exercises the full path but requires that `/` is
 // readable enough to scan; on sandboxed CI it isn't. Gated behind --ignored.
 #[test]
 #[ignore]
 fn sync_refuses_live_root_target() {
-    let out = Command::new(btsync())
+    let out = Command::new(bondsync())
         .args([
             "sync",
             "--from",
@@ -202,7 +202,7 @@ fn sync_refuses_live_root_target() {
             "live=/",
         ])
         .output()
-        .expect("spawn btsync");
+        .expect("spawn bondsync");
     // `/` almost certainly lacks var/lib/bluetooth as a mount we probe. parse_mount
     // either rejects it or we hit live-root refusal. Either way we exit non-zero
     // with a clear message. Only enforce the latter if parse_mount succeeded.
@@ -236,11 +236,11 @@ fn sync_writes_windows_target_and_closes_divergence() {
     let hive_path = win.join("Windows/System32/config/SYSTEM");
     let before = fs::read(&hive_path).unwrap();
 
-    let out = Command::new(btsync())
+    let out = Command::new(bondsync())
         .args(["sync", "--from", "sample", "sample=../../fixtures/sample"])
         .arg(format!("win={}", win.display()))
         .output()
-        .expect("spawn btsync");
+        .expect("spawn bondsync");
     assert!(
         out.status.success(),
         "stderr: {}",
@@ -256,15 +256,15 @@ fn sync_writes_windows_target_and_closes_divergence() {
     let mut backup_count = 0;
     for entry in fs::read_dir(config_dir).unwrap() {
         let name = entry.unwrap().file_name().to_string_lossy().into_owned();
-        if name.starts_with("SYSTEM.btsync-bak.") {
+        if name.starts_with("SYSTEM.bondsync-bak.") {
             backup_count += 1;
         }
     }
     assert_eq!(backup_count, 1);
 
     // The classic LinkKey bytes on the target now match the BlueZ source.
-    use btsync_core::model::KeyKind;
-    use btsync_core::source::{KeyStoreSource, WindowsSource};
+    use bondsync_core::model::KeyKind;
+    use bondsync_core::source::{KeyStoreSource, WindowsSource};
     let win_src = WindowsSource {
         label: "win".to_string(),
         root: win.clone(),
@@ -283,11 +283,11 @@ fn sync_writes_windows_target_and_closes_divergence() {
     assert_eq!(classic.keys[0].value, expected_link);
 
     // Second run: idempotent — no new backup.
-    let out = Command::new(btsync())
+    let out = Command::new(bondsync())
         .args(["sync", "--from", "sample", "sample=../../fixtures/sample"])
         .arg(format!("win={}", win.display()))
         .output()
-        .expect("spawn btsync");
+        .expect("spawn bondsync");
     assert!(
         out.status.success(),
         "stderr: {}",
@@ -296,7 +296,7 @@ fn sync_writes_windows_target_and_closes_divergence() {
     let mut after_count = 0;
     for entry in fs::read_dir(config_dir).unwrap() {
         let name = entry.unwrap().file_name().to_string_lossy().into_owned();
-        if name.starts_with("SYSTEM.btsync-bak.") {
+        if name.starts_with("SYSTEM.bondsync-bak.") {
             after_count += 1;
         }
     }
@@ -314,7 +314,7 @@ fn sync_empty_plan_prints_nothing_to_sync_and_no_table() {
     let mirror = tmp.path().join("mirror");
     copy_tree(Path::new("../../fixtures/sample"), &mirror);
 
-    let out = Command::new(btsync())
+    let out = Command::new(bondsync())
         .args([
             "sync",
             "--from",
@@ -324,7 +324,7 @@ fn sync_empty_plan_prints_nothing_to_sync_and_no_table() {
         ])
         .arg(format!("mirror={}", mirror.display()))
         .output()
-        .expect("spawn btsync");
+        .expect("spawn bondsync");
     assert!(
         out.status.success(),
         "stderr: {}",
@@ -348,10 +348,10 @@ fn sync_empty_plan_prints_nothing_to_sync_and_no_table() {
 
 #[test]
 fn sync_requires_source_selection() {
-    let out = Command::new(btsync())
+    let out = Command::new(bondsync())
         .args(["sync", "sample=../../fixtures/sample"])
         .output()
-        .expect("spawn btsync");
+        .expect("spawn bondsync");
     assert!(!out.status.success());
     let stderr = String::from_utf8_lossy(&out.stderr);
     assert!(
