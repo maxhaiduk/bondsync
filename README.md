@@ -32,6 +32,10 @@ cargo build --release
 
 ## Usage
 
+`bondsync` needs root to read and write BlueZ stores (`/var/lib/bluetooth/`
+is `0700 root:root`) and to read offline Windows SYSTEM hives on their
+original mounts — run every subcommand under `sudo`.
+
 ### Scan mounted OS installs
 
 With no arguments, `bondsync scan` auto-discovers mounted OS installs from
@@ -68,12 +72,21 @@ Options:
 Every target has its pairing store backed up to a timestamped sibling before
 being overwritten.
 
+### Interactive TUI
+
+`bondsync tui [MOUNTS...]` wraps the full scan → pick source → select
+devices → preview → apply flow in a terminal UI. It accepts the same
+`label=path` / bare-path mount args as `scan`, with auto-discovery when
+none are given. Diverged devices are pre-checked; every write is preceded
+by a dry-run preview and a timestamped backup.
+
+From a checkout, `make tui` builds unprivileged and runs the binary under
+`sudo`.
+
 ## Safety
 
 - Writes refuse to touch a dirty Windows hive (hibernation / fast startup).
   Shut Windows down fully before syncing.
-- `/var/lib/bluetooth/` is `0700 root:root`; run as root when the target is a
-  BlueZ store.
 - Writing to a BlueZ store belonging to a *running* system is not supported —
   `bondsync` targets cold/offline stores.
 
